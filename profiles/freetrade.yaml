@@ -21,6 +21,7 @@ applications:
   - $ref: grpcurl
   - $ref: java-openjdk
   - $ref: jq-json-processor
+  - $ref: kubernetes-cli
   - $ref: lima-guest-agents
   - $ref: miller-csv
   - $ref: mod-status-band
@@ -41,5 +42,4 @@ applications:
   - $ref: uv-python
   - $ref: vscode
   - $ref: yarn
-  - $ref: zed-editor
   - $ref: zlib
