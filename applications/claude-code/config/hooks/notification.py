@@ -1,115 +1,46 @@
 #!/usr/bin/env -S uv run --script
 # /// script
 # requires-python = ">=3.11"
-# dependencies = [
-#     "python-dotenv",
-# ]
+# dependencies = []
 # ///
+"""Notification hook: show a desktop notification when Claude Code sends one.
 
-import argparse
+The types that wait for the user get the stronger sound and stay on screen.
+"""
+
 import json
-import os
 import sys
-import subprocess
-import random
 from pathlib import Path
 
-try:
-    from dotenv import load_dotenv
+from desktop_notification import SOUND_DONE, SOUND_QUESTION, send_notification
 
-    load_dotenv()
-except ImportError:
-    pass  # dotenv is optional
-
-
-def get_tts_script_path():
-    """
-    Determine which TTS script to use based on available API keys.
-    Priority order: ElevenLabs > OpenAI > pyttsx3
-    """
-    # Get current script directory and construct utils/tts path
-    script_dir = Path(__file__).parent
-    tts_dir = script_dir / "utils" / "tts"
-
-    # Check for ElevenLabs API key (highest priority)
-    if os.getenv("ELEVENLABS_API_KEY"):
-        elevenlabs_script = tts_dir / "elevenlabs_tts.py"
-        if elevenlabs_script.exists():
-            return str(elevenlabs_script)
-
-    # Check for OpenAI API key (second priority)
-    if os.getenv("OPENAI_API_KEY"):
-        openai_script = tts_dir / "openai_tts.py"
-        if openai_script.exists():
-            return str(openai_script)
-
-    # Fall back to pyttsx3 (no API key required)
-    pyttsx3_script = tts_dir / "pyttsx3_tts.py"
-    if pyttsx3_script.exists():
-        return str(pyttsx3_script)
-
-    return None
-
-
-def announce_notification():
-    """Announce that the agent needs user input."""
-    try:
-        tts_script = get_tts_script_path()
-        if not tts_script:
-            return  # No TTS scripts available
-
-        # Get engineer name if available
-        engineer_name = os.getenv("ENGINEER_NAME", "").strip()
-
-        # Create notification message with 30% chance to include name
-        if engineer_name and random.random() < 0.3:
-            notification_message = f"{engineer_name}, your agent needs your input"
-        else:
-            notification_message = "Your agent needs your input"
-
-        # Call the TTS script with the notification message
-        subprocess.run(
-            ["uv", "run", tts_script, notification_message],
-            capture_output=True,  # Suppress output
-            timeout=10,  # 10-second timeout
-        )
-
-    except (subprocess.TimeoutExpired, subprocess.SubprocessError, FileNotFoundError):
-        # Fail silently if TTS encounters issues
-        pass
-    except Exception:
-        # Fail silently for any other errors
-        pass
+WAITING_TYPES = {
+    "permission_prompt",
+    "idle_prompt",
+    "elicitation_dialog",
+    "elicitation_url_dialog",
+    "agent_needs_input",
+}
 
 
 def main():
     try:
-        # Parse command line arguments
-        parser = argparse.ArgumentParser()
-        parser.add_argument(
-            "--notify", action="store_true", help="Enable TTS notifications"
-        )
-        args = parser.parse_args()
-
-        # Read JSON input from stdin
-        input_data = json.loads(sys.stdin.read())
-
-        # Announce notification via TTS only if --notify flag is set
-        # Skip TTS for the generic "Claude is waiting for your input" message
-        if (
-            args.notify
-            and input_data.get("message") != "Claude is waiting for your input"
-        ):
-            announce_notification()
-
-        sys.exit(0)
-
-    except json.JSONDecodeError:
-        # Handle JSON decode errors gracefully
-        sys.exit(0)
+        input_data = json.load(sys.stdin)
+        message = input_data.get("message") or "Your agent needs your input"
+        # Skip the generic idle message
+        if message != "Claude is waiting for your input":
+            waiting = input_data.get("notification_type") in WAITING_TYPES
+            send_notification(
+                title="Claude Code",
+                message=message,
+                subtitle=Path(input_data.get("cwd", "")).name,
+                sound=SOUND_QUESTION if waiting else SOUND_DONE,
+                persistent=waiting,
+            )
     except Exception:
-        # Handle any other errors gracefully
-        sys.exit(0)
+        # A notification must never disturb the session
+        pass
+    sys.exit(0)
 
 
 if __name__ == "__main__":

@@ -12,6 +12,26 @@ so they hold even if the agent decides otherwise.
 | `pre_tool_use.py` | — | **no** (`.env` + `rm -rf` blocking, currently unused) |
 | `post_tool_use.py` | — | **no** |
 
+## Notifications
+
+`notification.py`, `stop.py` and `subagent_stop.py` show a desktop
+notification through `desktop_notification.py`: `osascript` on macOS,
+`notify-send` on Linux. On Linux, install `notify-send` first (package
+`libnotify-bin` on Debian and Ubuntu, `libnotify` on Fedora and Arch). Without it,
+the hooks do nothing.
+
+| Kind | When | Sound |
+|---|---|---|
+| Question | the final message ends with a question, or Claude waits for you | Ping |
+| Done | the agent finishes without a question | Pop |
+| Subagent | a subagent finishes | none |
+
+To change a sound, edit `SOUND_QUESTION` and `SOUND_DONE` in `desktop_notification.py`.
+
+Question notifications are critical on Linux, so they stay until you dismiss them. On
+macOS a script cannot set this: set the alert style of Script Editor to "Persistent" in
+System Settings → Notifications. It applies to all three hooks.
+
 ## Terraform policy
 
 The rule: **Claude reads plans, Csaba applies them.**
