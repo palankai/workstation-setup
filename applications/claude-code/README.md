@@ -29,5 +29,7 @@ by the profile's own part in `sensitive/targets/$WORKSTATION/instructions/` when
 - `~/.claude/CLAUDE.md` from `user.md`: everywhere
 - `~/Workstation/CLAUDE.md` from `workstation.md`: sessions started in `~/Workstation`
 
-Edit those, not the generated files. The sources aren't called CLAUDE.md or AGENTS.md so agents working in this
+Edit those, not the generated files. On `personal` the files are symlinks instead, so editing them in place edits the
+repository: `~/.claude/CLAUDE.md` to `user.md`, `~/Workstation/CLAUDE.md` to the shared `workstation.md` and
+`~/Workstation/CLAUDE.local.md` to the profile's `workstation.md`. The sources aren't called CLAUDE.md or AGENTS.md so agents working in this
 folder don't take them as instructions for it.

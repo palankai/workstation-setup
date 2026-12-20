@@ -100,6 +100,32 @@ def test_symlink_is_refused(generating, tmp_path):
     assert (out / "c.md").is_symlink()
 
 
+def test_link_replaces_only_unedited_generated_files(generating):
+    workspace, out = generating
+    app = workspace.catalog().get("jq").path
+    env = {**os.environ, "APP_DIR": str(app), "WORKSTATION_PROFILE": "dev", "WORKSTATION_ROOT": str(workspace.root)}
+
+    def run(script: str, **extra: str) -> subprocess.CompletedProcess:
+        script = "from workstation_manager.generator import app_file, combine, link\n" + script
+        return subprocess.run([sys.executable, "-c", script], env={**env, **extra}, capture_output=True, text=True)
+
+    assert run(f'combine("{out}/a.md", app_file("shared.md"))').returncode == 0
+    assert run(f'combine("{out}/b.md", app_file("shared.md"))').returncode == 0
+    (out / "b.md").write_text((out / "b.md").read_text() + "my edit\n")
+
+    result = run(f'link("{out}/a.md", app_file("shared.md"))\nlink("{out}/b.md", app_file("shared.md"))')
+    assert result.returncode == 1 and "edited since generated; refused" in result.stderr
+    assert (out / "a.md").resolve() == (app / "shared.md").resolve()
+    assert not (out / "b.md").is_symlink()
+
+    again = run(f'link("{out}/a.md", app_file("shared.md"))')
+    assert again.returncode == 0 and "unchanged" in again.stdout
+
+    result = run(f'link("{out}/b.md", app_file("shared.md"))', WS_GENERATE_OVERWRITE="1")
+    assert result.returncode == 0 and (out / "b.md").is_symlink()
+    assert (out / "b.md.bak").read_text().endswith("my edit\n")
+
+
 def test_update_runs_generate_steps_and_plan_lists_them(generating, capsys):
     workspace, out = generating
     with pytest.raises(SystemExit):

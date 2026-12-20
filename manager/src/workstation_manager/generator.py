@@ -13,6 +13,8 @@ and the writing happens here, so every step behaves the same:
 - It's rewritten only while that hash matches. A file edited since, a file without the
   header (hand-written) and a symlink are refused, unless `ws generate --overwrite`,
   which keeps the previous file as `<name>.bak`.
+- `link` makes the file a symlink to one source instead, so edits in place go to the
+  repository; it replaces a generated file on the same terms.
 - `ws generate -n` only says what would happen.
 
 A refusal or a missing source doesn't stop the step's other files; the step fails at the end.
@@ -70,6 +72,38 @@ def combine(output: str | Path, *sources: Source | str | Path) -> bool:
     body = "\n\n".join(t for t in texts if t) + "\n"
     used = [_shown(s.path) for s in parts if s.path.is_file()]
     return _write(target, _header(target, used, body) + "\n" + body)
+
+
+def link(output: str | Path, source: Source | str | Path) -> bool:
+    """Makes the output a symlink to the source, so an edit to the output is an edit to the source.
+    Replaces a generated file only while unedited, as `combine` does; another symlink is replaced.
+    Returns whether the output is now the link."""
+    target = Path(output).expanduser()
+    part = source if isinstance(source, Source) else Source(Path(source))
+    if not part.path.is_file():
+        if part.optional:
+            return _say(target, "skipped, no sources")
+        return _fail(target, f"missing source {part.path}")
+    dry_run = bool(os.environ.get(DRY_RUN))
+    if target.is_symlink():
+        if target.resolve() == part.path.resolve():
+            return _say(target, "unchanged")
+    elif target.exists():
+        problem = _edited(target.read_text())
+        if problem and not os.environ.get(OVERWRITE):
+            return _fail(target, f"{problem}; refused (ws generate --overwrite replaces it, keeping a .bak)")
+        if problem and not dry_run:
+            backup = target.with_name(target.name + ".bak")
+            os.replace(target, backup)
+            print(f"{_shown(target)}: kept the previous file as {backup.name}")
+    if dry_run:
+        return _say(target, f"would link to {_shown(part.path)}")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    temporary = target.with_name(f".{target.name}.tmp")
+    temporary.unlink(missing_ok=True)
+    temporary.symlink_to(part.path)
+    os.replace(temporary, target)
+    return _say(target, f"linked to {_shown(part.path)}")
 
 
 def _header(target: Path, sources: list[str], body: str) -> str:
