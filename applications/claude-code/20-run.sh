@@ -16,6 +16,18 @@ for skill in "$APP_DIR"/skills/*/; do
     ln -sfn "${skill%/}" "$link"
 done
 
+# The profile's output styles (sensitive/targets/$WORKSTATION/dotfiles/.claude/output-styles/<name>.md)
+mkdir -p "$HOME/.claude/output-styles"
+for style in "$WORKSTATION_INSTALLATION_PATH/sensitive/targets/$WORKSTATION"/dotfiles/.claude/output-styles/*.md; do
+    [ -f "$style" ] || continue
+    link="$HOME/.claude/output-styles/$(basename "$style")"
+    if [ -e "$link" ] && [ ! -L "$link" ]; then
+        echo "$link is a real file, not a link; move it away first" >&2
+        exit 1
+    fi
+    ln -sf "$style" "$link"
+done
+
 # The profile's private skills (sensitive/targets/$WORKSTATION/skills/<name>)
 for skill in "$WORKSTATION_INSTALLATION_PATH/sensitive/targets/$WORKSTATION"/skills/*/; do
     [ -d "$skill" ] || continue

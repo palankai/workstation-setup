@@ -22,7 +22,8 @@ Status line script (`config/statusline-command.sh`) needs `jq`.
 Settings are linked from `sensitive/targets/$WORKSTATION/dotfiles/.claude/settings.json`.
 Skills in `skills/<name>/` are linked into `~/.claude/skills/<name>` on every machine; the
 `agentic-apps` skill there points agents at `applications/agentic-apps/README.md`. The profile's private skills, in
-`sensitive/targets/$WORKSTATION/skills/<name>/`, are linked the same way.
+`sensitive/targets/$WORKSTATION/skills/<name>/`, are linked the same way, and so are its output styles from
+`sensitive/targets/$WORKSTATION/dotfiles/.claude/output-styles/` into `~/.claude/output-styles/`.
 
 `30-generate.py` links the agent instructions (`ws generate`), so editing them in place edits the repository:
 
