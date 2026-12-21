@@ -42,4 +42,5 @@ applications:
   - $ref: uv-python
   - $ref: vscode
   - $ref: yarn
+  - $ref: zed-editor
   - $ref: zlib

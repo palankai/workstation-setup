@@ -21,6 +21,12 @@ One exception: skills every machine with Claude Code should have, like the `agen
 skill that points agents at this guide, live in `applications/claude-code/skills/<name>/`
 and are linked by Claude Code's own install step. Everything else goes here.
 
+This repository is public. A skill that mustn't be (anything about an employer's systems)
+goes to the private submodule instead, as a bare payload folder:
+`sensitive/targets/<profile>/skills/<name>/`. Claude Code's install step links every folder
+there into `~/.claude/skills/<name>` on that profile's machines; there is no app folder,
+README or step for it. Commit it in the `sensitive` repository, not here.
+
 ## Kinds and names
 
 | What | App id (= folder name) | `kind` | Payload folder | Linked as |

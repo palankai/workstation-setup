@@ -120,7 +120,7 @@ def create_app(
             archived=application.archived,
             trial=application.trial,
             order=application.order,
-            folder=str(application.path.relative_to(workspace.applications_dir)),
+            folder=str(application.path.relative_to(workspace.root)),
             options=application.options,
         )
 

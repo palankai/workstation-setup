@@ -147,9 +147,9 @@ class Catalog:
         return ordered
 
 
-def load_catalog(root: Path) -> Catalog:
-    """Load every application under root; folders can be nested freely."""
-    return Catalog(root, find_applications(root))
+def load_catalog(root: Path, *more: Path) -> Catalog:
+    """Load every application under root and the other roots; folders can be nested freely."""
+    return Catalog(root, (a for folder in (root, *more) for a in find_applications(folder)))
 
 
 def find_applications(folder: Path) -> Iterator[Application]:

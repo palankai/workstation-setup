@@ -7,6 +7,8 @@ from .settings import Settings, load_settings
 
 APPLICATIONS = "applications"
 PROFILES = "profiles"
+# Applications that mustn't be public, in the private submodule; optional
+PRIVATE_APPLICATIONS = "sensitive/applications"
 
 
 class WorkspaceError(Exception):
@@ -55,8 +57,13 @@ class Workspace:
     def profiles_dir(self) -> Path:
         return self.root / PROFILES
 
+    @property
+    def private_applications_dir(self) -> Path:
+        return self.root / PRIVATE_APPLICATIONS
+
     def catalog(self) -> Catalog:
-        return load_catalog(self.applications_dir)
+        private = self.private_applications_dir
+        return load_catalog(self.applications_dir, *([private] if private.is_dir() else []))
 
     def settings(self) -> Settings:
         return load_settings(self.applications_dir)

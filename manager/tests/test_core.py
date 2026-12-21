@@ -98,6 +98,15 @@ def test_invalid_saved_search_is_rejected(workspace: Workspace):
         workspace.settings()
 
 
+def test_catalog_includes_private_applications(workspace: Workspace):
+    write_app(workspace.root / "sensitive", "work/tool", "work-tool", "[jq]")
+    catalog = workspace.catalog()
+    assert catalog.get("work-tool").path == workspace.root / "sensitive" / "applications" / "work" / "tool"
+    write_app(workspace.root / "sensitive", "other", "jq")
+    with pytest.raises(CatalogError, match="Duplicate id 'jq'"):
+        workspace.catalog()
+
+
 def test_catalog_rejects_duplicate_ids(workspace: Workspace):
     write_app(workspace.root, "other", "jq")
     with pytest.raises(CatalogError, match="Duplicate id 'jq'"):

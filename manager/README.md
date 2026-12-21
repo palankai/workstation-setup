@@ -30,6 +30,8 @@ so `dist` only changes when the source does.
 A folder under `applications/` is an application when its `README.md` frontmatter has `stereotype: application`;
 its subfolders aren't searched further. Any other folder (with or without a plain `README.md`) is just for
 organising and is searched for more applications. Folders never affect what the UI shows; ids must be unique.
+Applications that mustn't be public go in `sensitive/applications/` (the private submodule), searched the same way
+when it exists; profiles refer to them by id like any other.
 
 Each application needs `id`, `name` and `kind`. `kind` is a free-text title (`CLI Tool`, `Desktop App`, …);
 the list of kinds is whatever the applications declare.

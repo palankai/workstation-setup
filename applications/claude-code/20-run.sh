@@ -15,3 +15,15 @@ for skill in "$APP_DIR"/skills/*/; do
     fi
     ln -sfn "${skill%/}" "$link"
 done
+
+# The profile's private skills (sensitive/targets/$WORKSTATION/skills/<name>)
+for skill in "$WORKSTATION_INSTALLATION_PATH/sensitive/targets/$WORKSTATION"/skills/*/; do
+    [ -d "$skill" ] || continue
+    name=$(basename "$skill")
+    link="$HOME/.claude/skills/$name"
+    if [ -e "$link" ] && [ ! -L "$link" ]; then
+        echo "$link is a real folder, not a link; move it away first" >&2
+        exit 1
+    fi
+    ln -sfn "${skill%/}" "$link"
+done

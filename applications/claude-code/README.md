@@ -21,15 +21,17 @@ Claude Code, Anthropic's agentic coding CLI, with hooks, status line and setting
 Status line script (`config/statusline-command.sh`) needs `jq`.
 Settings are linked from `sensitive/targets/$WORKSTATION/dotfiles/.claude/settings.json`.
 Skills in `skills/<name>/` are linked into `~/.claude/skills/<name>` on every machine; the
-`agentic-apps` skill there points agents at `applications/agentic-apps/README.md`.
+`agentic-apps` skill there points agents at `applications/agentic-apps/README.md`. The profile's private skills, in
+`sensitive/targets/$WORKSTATION/skills/<name>/`, are linked the same way.
 
-`30-generate.py` writes the agent instructions (`ws generate`), each from a shared part in `instructions/` followed
-by the profile's own part in `sensitive/targets/$WORKSTATION/instructions/` when there is one:
+`30-generate.py` links the agent instructions (`ws generate`), so editing them in place edits the repository:
 
-- `~/.claude/CLAUDE.md` from `user.md`: everywhere
-- `~/Workstation/CLAUDE.md` from `workstation.md`: sessions started in `~/Workstation`
+- `~/.claude/CLAUDE.md` to `instructions/user.md`: everywhere
+- `~/.claude/rules/$WORKSTATION.md` to the profile's `sensitive/targets/$WORKSTATION/instructions/user.md`, when
+  there is one: everywhere, as a rules file
+- `~/Workstation/CLAUDE.md` to `instructions/workstation.md`: sessions started in `~/Workstation`
+- `~/Workstation/CLAUDE.local.md` to the profile's `sensitive/targets/$WORKSTATION/instructions/workstation.md`,
+  when there is one
 
-Edit those, not the generated files. On `personal` the files are symlinks instead, so editing them in place edits the
-repository: `~/.claude/CLAUDE.md` to `user.md`, `~/Workstation/CLAUDE.md` to the shared `workstation.md` and
-`~/Workstation/CLAUDE.local.md` to the profile's `workstation.md`. The sources aren't called CLAUDE.md or AGENTS.md so agents working in this
-folder don't take them as instructions for it.
+The sources aren't called CLAUDE.md or AGENTS.md so agents working in this folder don't take them as instructions
+for it.

@@ -174,7 +174,7 @@ export function DetailPanel({
               onClick={() => void setFlag('archived', !app.archived)}
             />
             <span className="ml-auto text-right font-mono text-xs text-zinc-400">
-              applications/{app.folder}
+              {app.folder}
               <span className="block" title="Install order among apps whose dependencies are met; lower goes first">
                 order {app.order}
               </span>
