@@ -15,6 +15,7 @@ applications:
   - $ref: cloud-sql-proxy
   - $ref: cmake
   - $ref: colima-docker
+  - $ref: comfyui
   - $ref: darktable
   - $ref: dbeaver
   - $ref: discord
@@ -27,6 +28,7 @@ applications:
   - $ref: github-speckit
   - $ref: google-drive
   - $ref: grammarly-desktop
+  - $ref: hugging-face-cli
   - $ref: jq-json-processor
   - $ref: karabiner-elements
   - $ref: keepassium-pro
@@ -40,6 +42,7 @@ applications:
   - $ref: obs-studio
   - $ref: obsidian
   - $ref: official-surreal-db
+  - $ref: ollama
   - $ref: pipx
   - $ref: plugin-worker-agents
   - $ref: pnpm
@@ -67,4 +70,5 @@ applications:
   - $ref: zed-editor
   - $ref: zlib
 options:
+  comfyui: [bigasp-model]
   postgresql-18: [server]
