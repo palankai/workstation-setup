@@ -50,7 +50,8 @@ function ensure_repository {
     local url=$1
     local repo_path=$2
 
-    if [ ! -d $repo_path ] ; then
+    # Not just the folder: an interrupted setup can leave it empty
+    if [ ! -e $repo_path/.git ] ; then
         log_info "Cloning $url into $repo_path..."
         git clone --recurse-submodules -j8 $url $repo_path
         log_result "Repository $url cloned into $repo_path"
@@ -119,6 +120,10 @@ function ensure_line {
     local line=$3
 
     if ! test_line_exists $filename $linetest; then
+        # A last line without a line end would get this one glued to it
+        if [ -s $filename ] && [ -n "$(tail -c 1 $filename)" ]; then
+            echo >> $filename
+        fi
         echo $line >> $filename
     fi
 }
