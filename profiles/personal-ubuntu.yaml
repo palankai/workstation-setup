@@ -1,1 +1,43 @@
-applications: []
+applications:
+  - $ref: 1password
+  - $ref: ag-silver-searcher
+  - $ref: blender
+  - $ref: brave-browser
+  - $ref: btop-resource-monitor
+  - $ref: claude-code
+  - $ref: claude-desktop
+  - $ref: cmake
+  - $ref: comfyui
+  - $ref: dbeaver
+  - $ref: docker-cli
+  - $ref: ghostty
+  - $ref: github-ssh-key
+  - $ref: hugging-face-cli
+  - $ref: imagemagick
+  - $ref: jq-json-processor
+  - $ref: keepassxc
+  - $ref: ledger-wallet
+  - $ref: lsp-language-servers
+  - $ref: nodejs
+  - $ref: nvm-node-version-manager
+  - $ref: obsidian
+  - $ref: official-surreal-cli
+  - $ref: official-surreal-db
+  - $ref: ollama
+  - $ref: pipx
+  - $ref: pnpm
+  - $ref: postgresql-19
+  - $ref: pyenv
+  - $ref: rust-nightly
+  - $ref: rustup
+  - $ref: surfshark-vpn
+  - $ref: system-pip
+  - $ref: tfenv
+  - $ref: vlc-media-player
+  - $ref: ykman-yubikey-manager
+  - $ref: yq-yaml-processor
+  - $ref: yubikey-authenticator
+  - $ref: zed-editor
+  - $ref: zlib
+options:
+  postgresql-19: [server]

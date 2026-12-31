@@ -1,1 +1,1 @@
-sudo apt-get remove -y binutils-avr gcc-avr avrdude
+sudo apt-get remove -y avr-libc binutils-avr gcc-avr avrdude

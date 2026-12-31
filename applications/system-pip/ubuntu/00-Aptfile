@@ -1,0 +1,2 @@
+python3-pip   # Ubuntu refuses `pip install` outside a virtual environment; use uv or pipx
+python3-venv

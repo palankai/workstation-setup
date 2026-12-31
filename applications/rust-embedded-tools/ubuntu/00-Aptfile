@@ -1,0 +1,3 @@
+libssl-dev
+libudev-dev  # serial ports, for espflash and ravedude
+pkg-config
