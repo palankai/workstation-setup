@@ -511,7 +511,13 @@ function initial_setup {
 
     log_br
     log_result "Initial setup completed: $WORKSTATION_INSTALLATION_PATH"
+    if [ -f /var/run/reboot-required ]; then
+        log_warn "Restart the machine to finish the upgrade"
+    fi
 }
+
+# The current LTS; older versions are refused, newer ones aren't
+UBUNTU_LTS=26.04
 
 function ensure_ubuntu {
     if [ "$(id -u)" -eq 0 ]; then
@@ -522,14 +528,36 @@ function ensure_ubuntu {
         log_warn "This setup is for Ubuntu"
         exit 1
     fi
+    local version
+    version=$(. /etc/os-release; echo $VERSION_ID)
+    if [ "${version/./}" -lt "${UBUNTU_LTS/./}" ]; then
+        log_warn "This is Ubuntu $version; install the latest LTS, $UBUNTU_LTS or newer"
+        exit 1
+    fi
 }
 
 function ensure_essentials {
-    log_info "Installing essentials..."
+    log_info "Updating the package lists..."
     sudo apt-get update
+    ensure_universe
+    log_info "Upgrading the installed packages..."
+    sudo apt-get upgrade -y --with-new-pkgs   # new packages too, for new kernels
+    log_info "Installing essentials..."
     sudo apt-get install -y ca-certificates curl git gnupg openssh-client pinentry-curses python3 scdaemon
     mkdir -p $HOME/opt/bin
     log_result "Essentials installed"
+}
+
+# Ubuntu's community packages (wl-clipboard for example); usually on, but not on every install
+function ensure_universe {
+    if apt-cache policy | grep "c=universe" > /dev/null; then
+        log_result "apt universe: nochange"
+        return 0
+    fi
+    sudo apt-get install -y software-properties-common
+    sudo add-apt-repository -y universe
+    sudo apt-get update
+    log_result "apt universe: enabled"
 }
 
 function ensure_uv {
