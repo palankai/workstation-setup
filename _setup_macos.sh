@@ -53,7 +53,7 @@ function ensure_essentials {
     # brew_install nvm
     # brew_install "rustup-init"
     # rustup-init --no-modify-path -y
-    # brew_install uv
+    brew_install uv
 }
 
 function ensure_xcode {
@@ -94,7 +94,6 @@ function next_step_instructions {
     log_result "Initial setup completed"
     log_info "Next Steps:"
     log_br
-    log_info "curl -LsSf https://astral.sh/uv/install.sh | sh"
     log_info "$WORKSTATION_INSTALLATION_PATH/bin/ws update"
 }
 

@@ -35,13 +35,12 @@ sh -c "$(curl -H 'Cache-Control: no-cache, no-store' -sSL https://raw.githubuser
 
 That script does the following:
 - Environment setup, so my machine setups can be slightly different
-- Install requirements: homebrew and GPG
+- Install requirements: homebrew, uv and GPG
 - sets up GPG & ssh
 - Clones the repository
 
-Then install uv, which `ws` needs, and the applications:
+Then, in a new terminal, install the applications:
 ```
-curl -LsSf https://astral.sh/uv/install.sh | sh
 ~/opt/workstation-setup/bin/ws update
 ```
 
