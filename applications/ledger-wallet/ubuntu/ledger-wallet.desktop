@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=Ledger Wallet
+Comment=Ledger Wallet - Desktop
+Exec=/opt/ledger-wallet/ledger-live-desktop %U
+Icon=/opt/ledger-wallet/usr/share/icons/hicolor/512x512/apps/ledger-live-desktop.png
+Terminal=false
+Type=Application
+StartupWMClass=Ledger Wallet
+MimeType=x-scheme-handler/ledgerlive;x-scheme-handler/ledgerwallet;
+Categories=Finance;

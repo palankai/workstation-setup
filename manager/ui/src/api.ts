@@ -16,7 +16,7 @@ export interface Application {
   options: Record<string, string>
 }
 
-export type StepKind = 'brewfile' | 'run' | 'once' | 'uninstall' | 'generate'
+export type StepKind = 'brewfile' | 'aptfile' | 'run' | 'once' | 'uninstall' | 'generate'
 
 export interface Step {
   file: string

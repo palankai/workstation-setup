@@ -10,7 +10,7 @@ from workstation_manager.core.runs import RUNS, RunLog, clean_output, list_runs
 from workstation_manager.core.state import State
 from workstation_manager.executor.update import Executor, Plan, PlanError, format_plan, make_plan
 
-from .test_core import workspace, write_app  # noqa: F401
+from .test_core import workspace, write_app, write_step  # noqa: F401
 
 
 @pytest.fixture
@@ -19,7 +19,7 @@ def state(tmp_path: Path) -> State:
 
 
 def script(app: Path, name: str, body: str) -> None:
-    (app / name).write_text(body)
+    write_step(app, name, body)
 
 
 def ids(plan) -> list[str]:
@@ -171,6 +171,53 @@ def test_brewfile_steps_are_skipped_without_brew(workspace: Workspace, state: St
     script(workspace.catalog().get("bat").path, "00-Brewfile", 'brew "bat"\n')
     _, data = run(workspace, state, ["bat"])
     assert data["steps"] == []
+
+
+def on_ubuntu(monkeypatch, tmp_path: Path, installed: str = "") -> None:
+    """Ubuntu, with sudo and dpkg-query stubs; `installed` packages are there already."""
+    bin = tmp_path / "bin"
+    bin.mkdir()
+    (bin / "sudo").write_text('#!/bin/sh\necho "sudo $*"\n')
+    (bin / "dpkg-query").write_text(
+        f'#!/bin/bash\n[[ " {installed} " == *" $4 "* ]] && echo "install ok installed"\n'
+    )
+    for file in bin.iterdir():
+        file.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{bin}:/usr/bin:/bin")
+    monkeypatch.setenv("WORKSTATION_PLATFORM", "ubuntu")
+
+
+def test_ubuntu_upgrades_and_installs_every_package_with_one_sudo(
+    workspace: Workspace, state: State, tmp_path: Path, monkeypatch  # noqa: F811
+):
+    catalog = workspace.catalog()
+    script(catalog.get("bat").path, "ubuntu/00-Aptfile", "# a comment\nbat  # the tool\nless\n")
+    script(catalog.get("jq").path, "ubuntu/00-Aptfile", "jq\nless\n")
+    on_ubuntu(monkeypatch, tmp_path, installed="less jq")
+    plan = make_plan(workspace, state, "dev", [])
+    log = RunLog(state.directory / RUNS, "dev", [])
+    assert Executor(workspace.root, state, log).execute(plan) == "ok"
+    outputs = {s["app"]: (log.directory / s["output"]).read_text() for s in log.data["steps"]}
+    assert outputs[None].startswith("sudo bash -c") and outputs[None].endswith(" apt bat less jq\n")
+    assert outputs["bat"] == "sudo apt-get install -y bat\n"
+    assert outputs["jq"] == "Already installed: jq less\n"
+
+
+def test_applications_for_another_platform_are_left_out(
+    workspace: Workspace, state: State, monkeypatch  # noqa: F811
+):
+    catalog = workspace.catalog()
+    script(catalog.get("bat").path, "macos/00-Brewfile", 'brew "bat"\n')
+    script(catalog.get("vim").path, "macos/00-Brewfile", 'brew "vim"\n')
+    assert "bat" in ids(make_plan(workspace, state, "dev", []))
+    monkeypatch.setenv("WORKSTATION_PLATFORM", "ubuntu")
+    plan = make_plan(workspace, state, "dev", [])
+    assert not {"bat", "vim"} & set(ids(plan)) and "jq" in ids(plan)
+    # A fundamental for the other platform is no news
+    assert plan.unsupported == ["bat"]
+    assert "Not for ubuntu, left out: bat" in format_plan(plan)
+    # The profile itself isn't touched: it can be edited on either platform
+    assert "bat" in workspace.state("dev").selected
 
 
 def test_python_steps_can_import_the_package(workspace: Workspace, state: State):  # noqa: F811

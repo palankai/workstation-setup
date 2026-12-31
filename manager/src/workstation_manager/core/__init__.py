@@ -10,6 +10,7 @@ from .catalog import (
     load_catalog,
     set_flag,
 )
+from .platforms import PlatformError, current_platform
 from .profiles import InlineEntry, Profile, ProfileError, list_profiles, load_profile
 from .settings import SavedSearch, Settings, load_settings
 from .workspace import ProfileState, UninstallError, Workspace, WorkspaceError
@@ -20,6 +21,7 @@ __all__ = [
     "Catalog",
     "CatalogError",
     "InlineEntry",
+    "PlatformError",
     "Profile",
     "ProfileError",
     "ProfileState",
@@ -30,6 +32,7 @@ __all__ = [
     "UninstallError",
     "Workspace",
     "WorkspaceError",
+    "current_platform",
     "list_profiles",
     "load_catalog",
     "load_profile",

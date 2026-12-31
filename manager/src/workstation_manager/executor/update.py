@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal
 
-from ..core import Application, Step, StepKind, Workspace
+from ..core import Application, Step, StepKind, Workspace, current_platform
 from ..core.query import parse_query, select
 from ..core.runs import RunLog, RunStatus, StepResult
 from ..core.state import State, file_sha256, now
@@ -18,6 +18,22 @@ BREW_UPDATE = (("brew update", ["brew", "update"]),)
 BREW_UPGRADE = (("brew upgrade", ["brew", "upgrade"]),)
 BREW_AFTER = (("brew autoremove", ["brew", "autoremove"]), ("brew cleanup", ["brew", "cleanup"]))
 STEP_SH = Path(__file__).with_name("step.sh")
+# One sudo for all of it, so the password is asked once. The applications' packages are installed here too;
+# if that fails, each application's own step tries again and shows which one it is.
+APT_UPGRADE = """
+apt-get update && apt-get upgrade -y --with-new-pkgs && apt-get autoremove -y
+status=$?
+if [ $# -gt 0 ]; then apt-get install -y "$@" || echo "Not all installed; each application tries its own"; fi
+exit $status
+"""
+# sudo only when something is missing
+APT_INSTALL = """
+missing=()
+for package in "$@"; do
+    dpkg-query -W -f '${Status}' "$package" 2>/dev/null | grep -q '^install ok installed$' || missing+=("$package")
+done
+if [ ${#missing[@]} -gt 0 ]; then sudo apt-get install -y "${missing[@]}"; else echo "Already installed: $*"; fi
+"""
 BUNDLE = 'brew bundle check --file="$1" >/dev/null 2>&1 || brew bundle install --file="$1"'
 
 
@@ -48,6 +64,9 @@ class Plan:
     full: bool
     # Marked for uninstall in the profile, dependents first; only their uninstall steps
     uninstalls: list[PlannedApp] = field(default_factory=list)
+    platform: str = field(default_factory=current_platform)
+    # Asked for by the profile or the query, but not for this platform; left out
+    unsupported: list[str] = field(default_factory=list)
 
 
 def make_plan(
@@ -90,16 +109,23 @@ def make_plan(
             matched = [id for id in matched if id in installed]
         ordered = catalog.resolve(matched)
         ids = [id for id in ordered if id in set(matched)] if no_deps else ordered
+    platform = current_platform()
+    left_out = [id for id in ids if platform not in catalog.get(id).platforms]
+    ids = [id for id in ids if id not in left_out]
+    # Fundamentals for the other platform are no news, unless asked for
+    unsupported = [id for id in left_out if terms or not catalog.get(id).fundamental]
     removals = [id for id in reversed(catalog.resolve(removals)) if id in set(removals)]
     apps = [plan_application(catalog.get(id), state, options.get(id, ())) for id in ids]
     if only:
         apps = [PlannedApp(a.application, tuple(p for p in a.steps if p.step.kind == only), a.options) for a in apps]
-        return Plan(profile, [a for a in apps if a.steps], full=False)
+        return Plan(profile, [a for a in apps if a.steps], full=False, platform=platform)
     return Plan(
         profile,
         apps,
         full=not terms,
         uninstalls=[plan_uninstall(catalog.get(id), options.get(id, ())) for id in removals],
+        platform=platform,
+        unsupported=unsupported,
     )
 
 
@@ -115,7 +141,7 @@ def plan_application(application: Application, state: State, options: Iterable[s
             continue
         once = None
         if step.kind == "once":
-            record = state.once_record(application.id, step.file)
+            record = state.once_record(application.id, step.name)
             if record is None:
                 once = "pending"
             elif record.sha256 == file_sha256(application.path / step.file):
@@ -124,6 +150,18 @@ def plan_application(application: Application, state: State, options: Iterable[s
                 once = "changed"
         steps.append(PlannedStep(step, once))
     return PlannedApp(application, tuple(steps), tuple(options))
+
+
+def read_aptfile(path: Path) -> list[str]:
+    """Package names, one per line; # starts a comment."""
+    lines = (line.split("#", 1)[0].strip() for line in path.read_text().splitlines())
+    return [line for line in lines if line]
+
+
+def apt_packages(plan: Plan) -> list[str]:
+    """Every planned application's packages, each once."""
+    files = [p.application.path / s.step.file for p in plan.apps for s in p.steps if s.step.kind == "aptfile"]
+    return list(dict.fromkeys(package for file in files for package in read_aptfile(file)))
 
 
 def title(planned: PlannedApp) -> str:
@@ -144,19 +182,23 @@ def format_plan(plan: Plan) -> str:
     lines = [f"Profile {plan.profile} · {len(plan.apps)} applications"]
     if plan.uninstalls:
         lines[0] += f" · {len(plan.uninstalls)} to uninstall"
-    if plan.full:
+    if plan.unsupported:
+        lines.append(f"Not for {plan.platform}, left out: {', '.join(plan.unsupported)}")
+    if plan.full and plan.platform == "ubuntu":
+        lines.append("apt update, upgrade, autoremove and every application's packages first")
+    elif plan.full:
         lines.append("brew update, uninstalls, brew upgrade before; brew autoremove, cleanup after")
     for planned in plan.uninstalls:
         lines.append(f"==> Uninstall {title(planned)}")
         for p in planned.steps:
-            lines.append(f"    {p.step.file:<16} uninstall")
+            lines.append(f"    {p.step.file:<24} uninstall")
         if not planned.steps:
             lines.append(f"    {NO_UNINSTALL_STEPS}; stays on the list")
     for planned in plan.apps:
         lines.append(f"==> {title(planned)}")
         for p in planned.steps:
             note = ONCE_NOTES[p.once] if p.once else p.step.kind
-            lines.append(f"    {p.step.file:<16} {note}")
+            lines.append(f"    {p.step.file:<24} {note}")
     return "\n".join(lines)
 
 
@@ -170,7 +212,8 @@ class Executor:
         fail_fast: bool = False,
         env: dict[str, str] | None = None,
     ):
-        """`env` is added to every application step's environment."""
+        """`env` is added to every application step's environment. Without `brew`, the platform's
+        package manager isn't used: Homebrew on macOS, apt on Ubuntu."""
         self.env = env or {}
         self.repo = repo
         self.state = state
@@ -193,14 +236,19 @@ class Executor:
         # Failed applications, and those skipped because a dependency failed
         failed: set[str] = set()
         ok = True
-        if self.brew and plan.full:
+        homebrew = self.brew and plan.full and plan.platform == "macos"
+        if homebrew:
             ok &= self._brew(BREW_UPDATE)
+        elif self.brew and plan.full:
+            self._header("apt")
+            argv = ["sudo", "bash", "-c", APT_UPGRADE, "apt", *apt_packages(plan)]
+            ok &= self._run(None, "apt", "apt", argv, Path.home(), {})
         for planned in plan.uninstalls:
             if not self._uninstall(planned):
                 ok = False
                 if self.fail_fast:
                     return "failed"
-        if self.brew and plan.full:
+        if homebrew:
             ok &= self._brew(BREW_UPGRADE)
 
         for planned in plan.apps:
@@ -220,7 +268,7 @@ class Executor:
                 if self.fail_fast:
                     break
 
-        if self.brew and plan.full and not (self.fail_fast and failed):
+        if homebrew and not (self.fail_fast and failed):
             ok &= self._brew(BREW_AFTER)
         return "ok" if ok and not failed else "failed"
 
@@ -256,7 +304,7 @@ class Executor:
         steps = [
             p
             for p in planned.steps
-            if (self.brew or p.step.kind != "brewfile") and p.once not in ("done", "changed")
+            if (self.brew or p.step.kind not in ("brewfile", "aptfile")) and p.once not in ("done", "changed")
         ]
         if not steps:
             return True
@@ -278,6 +326,8 @@ class Executor:
         if step.kind == "brewfile":
             argv = ["bash", "-c", BUNDLE, "bundle", str(file)]
             extra = {**env, "HOMEBREW_NO_AUTO_UPDATE": "1"}
+        elif step.kind == "aptfile":
+            argv, extra = ["bash", "-c", APT_INSTALL, "apt", *read_aptfile(file)], env
         elif file.suffix == ".py":
             # The repository on the path, as the generated scripts did, for its `lib` package
             python_path = os.pathsep.join(filter(None, [str(self.repo), os.environ.get("PYTHONPATH")]))
@@ -285,10 +335,10 @@ class Executor:
         else:
             argv, extra = ["bash", str(STEP_SH), str(self.repo), str(file)], env
         sha256 = file_sha256(file)
-        if not self._run(app.id, step.file, step.kind, argv, app.path, extra):
+        if not self._run(app.id, step.name, step.kind, argv, app.path, extra):
             return False
         if step.kind == "once":
-            self.state.record_once(app.id, step.file, sha256)
+            self.state.record_once(app.id, step.name, sha256)
         return True
 
     def _run(

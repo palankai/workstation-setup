@@ -1,6 +1,8 @@
 #!/bin/sh
 # Workstation manager from anywhere; symlink into ~/.local/bin
 manager="$(cd "$(dirname "$(readlink -f "$0")")/../manager" && pwd)"
+# Where uv installs itself; not on PATH yet on a new machine
+command -v uv >/dev/null || PATH="$HOME/.local/bin:$PATH"
 extra=""
 [ "$1" = serve ] && extra="--extra server"
 for arg; do [ "$arg" = --open ] && extra="--extra server"; done

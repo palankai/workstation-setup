@@ -8,7 +8,7 @@ import pytest
 from workstation_manager.core import Workspace
 
 from .test_cli import ws
-from .test_core import workspace  # noqa: F401
+from .test_core import workspace, write_step  # noqa: F401
 
 GENERATE = """
 from workstation_manager.generator import app_file, combine, profile_file
@@ -26,7 +26,7 @@ def generating(workspace: Workspace, tmp_path, monkeypatch):  # noqa: F811
     app = workspace.catalog().get("jq").path
     out = tmp_path / "out"
     (app / "shared.md").write_text("# Shared\n\nBritish English.\n")
-    (app / "30-generate.py").write_text(GENERATE.format(out=out))
+    write_step(app, "30-generate.py", GENERATE.format(out=out))
     part = workspace.root / "sensitive" / "targets" / "dev"
     part.mkdir(parents=True)
     (part / "part.md").write_text("Personal bit.\n")
@@ -59,7 +59,7 @@ def test_generate_refuses_edited_files_unless_overwrite(generating, capsys):
     workspace, out = generating
     script = GENERATE.format(out=out).splitlines(keepends=True)
     without_b = "".join(line for line in script if "b.conf" not in line)
-    (workspace.catalog().get("jq").path / "30-generate.py").write_text(without_b)
+    write_step(workspace.catalog().get("jq").path, "30-generate.py", without_b)
     assert generate(workspace) == 0
     a = out / "a.md"
     first = a.read_text()
@@ -133,4 +133,4 @@ def test_update_runs_generate_steps_and_plan_lists_them(generating, capsys):
     assert (out / "a.md").is_file()
     with pytest.raises(SystemExit, match="0"):
         ws(workspace, "plan", "--profile", "dev", "jq")
-    assert "30-generate.py   generate" in capsys.readouterr().out
+    assert "shared/30-generate.py    generate" in capsys.readouterr().out

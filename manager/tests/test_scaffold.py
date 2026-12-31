@@ -3,7 +3,7 @@ from pathlib import Path
 from workstation_manager.core import Workspace
 from workstation_manager.scaffold import MARKER, UNINSTALL_FILE, scaffold_uninstall
 
-from .test_core import workspace  # noqa: F401
+from .test_core import workspace, write_step  # noqa: F401
 
 
 def app_dir(workspace: Workspace, id: str) -> Path:  # noqa: F811
@@ -12,9 +12,9 @@ def app_dir(workspace: Workspace, id: str) -> Path:  # noqa: F811
 
 def test_brew_only_application_gets_idempotent_uninstall(workspace: Workspace):  # noqa: F811
     bat = app_dir(workspace, "bat")
-    (bat / "00-Brewfile").write_text('tap "x/tap"\nbrew "x/tap/bat"  # comment\ncask "bat-app", greedy: true\n')
+    write_step(bat, "macos/00-Brewfile", 'tap "x/tap"\nbrew "x/tap/bat"  # comment\ncask "bat-app", greedy: true\n')
 
-    assert scaffold_uninstall(workspace.catalog(), [], dry_run=False) == ["bat: create 90-uninstall.sh"]
+    assert scaffold_uninstall(workspace.catalog(), [], dry_run=False) == ["bat: create macos/90-uninstall.sh"]
 
     script = (bat / UNINSTALL_FILE).read_text().splitlines()
     assert script[0].startswith(MARKER)
@@ -27,35 +27,35 @@ def test_brew_only_application_gets_idempotent_uninstall(workspace: Workspace): 
 
 def test_dry_run_writes_nothing(workspace: Workspace):  # noqa: F811
     jq = app_dir(workspace, "jq")
-    (jq / "Brewfile").write_text('brew "jq"\n')
-    assert scaffold_uninstall(workspace.catalog(), ["jq"], dry_run=True) == ["jq: create 90-uninstall.sh (dry run)"]
+    write_step(jq, "macos/Brewfile", 'brew "jq"\n')
+    assert scaffold_uninstall(workspace.catalog(), ["jq"], dry_run=True) == ["jq: create macos/90-uninstall.sh (dry run)"]
     assert not (jq / UNINSTALL_FILE).exists()
 
 
 def test_regenerates_own_file_but_keeps_hand_written(workspace: Workspace):  # noqa: F811
     jq, fd = app_dir(workspace, "jq"), app_dir(workspace, "fd")
-    (jq / "Brewfile").write_text('brew "jq"\n')
-    (jq / UNINSTALL_FILE).write_text(f"{MARKER} old\n")
-    (fd / "Brewfile").write_text('brew "fd"\n')
-    (fd / "50-uninstall.sh").write_text("brew uninstall fd\n")
+    write_step(jq, "macos/Brewfile", 'brew "jq"\n')
+    write_step(jq, UNINSTALL_FILE, f"{MARKER} old\n")
+    write_step(fd, "macos/Brewfile", 'brew "fd"\n')
+    write_step(fd, "macos/50-uninstall.sh", "brew uninstall fd\n")
 
-    assert scaffold_uninstall(workspace.catalog(), [], dry_run=False) == ["jq: update 90-uninstall.sh"]
-    assert (fd / "50-uninstall.sh").read_text() == "brew uninstall fd\n"
+    assert scaffold_uninstall(workspace.catalog(), [], dry_run=False) == ["jq: update macos/90-uninstall.sh"]
+    assert (fd / "macos/50-uninstall.sh").read_text() == "brew uninstall fd\n"
     assert not (fd / UNINSTALL_FILE).exists()
 
 
 def test_skips_scripts_unsupported_lines_and_shared_packages(workspace: Workspace):  # noqa: F811
     bat, jq, fd, git = (app_dir(workspace, id) for id in ("bat", "jq", "fd", "git"))
-    (bat / "Brewfile").write_text('brew "bat"\n')
-    (bat / "10-run.sh").write_text("true\n")
-    (jq / "Brewfile").write_text('mas "Xcode", id: 497799835\n')
-    (fd / "Brewfile").write_text('brew "fd"\nbrew "node"\n')
-    (git / "Brewfile").write_text('brew "node"\n')
+    write_step(bat, "macos/Brewfile", 'brew "bat"\n')
+    write_step(bat, "macos/10-run.sh", "true\n")
+    write_step(jq, "macos/Brewfile", 'mas "Xcode", id: 497799835\n')
+    write_step(fd, "macos/Brewfile", 'brew "fd"\nbrew "node"\n')
+    write_step(git, "macos/Brewfile", 'brew "node"\n')
 
     lines = scaffold_uninstall(workspace.catalog(), [], dry_run=False)
 
     assert sorted(lines) == [
-        "fd: create 90-uninstall.sh",
+        "fd: create macos/90-uninstall.sh",
         "git: skipped, nothing to uninstall",
         'jq: skipped, unsupported Brewfile line in Brewfile: mas "Xcode", id: 497799835',
     ]

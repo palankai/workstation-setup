@@ -1,0 +1,4 @@
+ccache
+cmake
+ninja-build
+dfu-util

@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from workstation_manager.core import CatalogError, ProfileError, UninstallError, Workspace, set_flag
+from workstation_manager.core import CatalogError, PlatformError, ProfileError, UninstallError, Workspace, set_flag
 
 PROFILE = """\
 applications:
@@ -32,6 +32,14 @@ def write_app(
         f"dependencies: {dependencies}\n{extra}---\n\n# {id}\n"
     )
     return path
+
+
+def write_step(app: Path, name: str, body: str = "") -> Path:
+    """A step for every platform, unless the name has the platform's folder."""
+    file = app / (name if "/" in name else f"shared/{name}")
+    file.parent.mkdir(exist_ok=True)
+    file.write_text(body)
+    return file
 
 
 @pytest.fixture
@@ -172,19 +180,52 @@ def test_fundamental_needs_the_field_not_a_tag(workspace: Workspace):
     assert "tagged" not in workspace.catalog().fundamentals
 
 
-def test_steps_are_top_level_instruction_files_in_name_order(workspace: Workspace):
+def test_steps_are_the_platforms_and_shared_files_in_name_order(workspace: Workspace, monkeypatch):
     path = write_app(workspace.root, "steps", "steps")
-    for name in ["20-run.sh", "10-once.sh", "00-Brewfile", "once.py", "zshrc"]:
-        (path / name).write_text("")
+    for name in ["20-run.sh", "macos/10-once.sh", "macos/00-Brewfile", "once.py", "zshrc", "ubuntu/00-Aptfile"]:
+        write_step(path, name)
     (path / "config").mkdir()
     (path / "config" / "run.sh").write_text("")
     steps = workspace.catalog().get("steps").steps
     assert [(s.file, s.kind) for s in steps] == [
-        ("00-Brewfile", "brewfile"),
-        ("10-once.sh", "once"),
-        ("20-run.sh", "run"),
-        ("once.py", "once"),
+        ("macos/00-Brewfile", "brewfile"),
+        ("macos/10-once.sh", "once"),
+        ("shared/20-run.sh", "run"),
+        ("shared/once.py", "once"),
     ]
+    assert steps[1].name == "10-once.sh"
+    monkeypatch.setenv("WORKSTATION_PLATFORM", "ubuntu")
+    steps = workspace.catalog().get("steps").steps
+    assert [s.file for s in steps] == ["ubuntu/00-Aptfile", "shared/20-run.sh", "shared/once.py"]
+
+
+def test_platforms_are_the_folders_there_are_or_all(workspace: Workspace):
+    write_step(write_app(workspace.root, "mac", "mac"), "macos/00-Brewfile")
+    linux = write_app(workspace.root, "linux", "linux")
+    write_step(linux, "ubuntu/00-Aptfile")
+    write_step(linux, "10-run.sh")
+    write_step(write_app(workspace.root, "both", "both"), "10-run.sh")
+    catalog = workspace.catalog()
+    assert catalog.get("mac").platforms == ("macos",)
+    assert (catalog.get("linux").platforms, catalog.get("linux").steps) == (("ubuntu",), ())
+    assert catalog.get("both").platforms == ("macos", "ubuntu")
+
+
+def test_misplaced_and_doubled_steps_are_errors(workspace: Workspace):
+    bat = workspace.catalog().get("bat").path
+    write_step(bat, "10-run.sh")
+    write_step(bat, "macos/10-run.sh")
+    with pytest.raises(CatalogError, match="in both shared and macos"):
+        workspace.catalog()
+    (bat / "10-run.sh").write_text("")
+    with pytest.raises(CatalogError, match="not next to the README: 10-run.sh"):
+        workspace.catalog()
+
+
+def test_unknown_platform_is_an_error(workspace: Workspace, monkeypatch):
+    monkeypatch.setenv("WORKSTATION_PLATFORM", "plan9")
+    with pytest.raises(PlatformError, match="plan9"):
+        workspace.catalog()
 
 
 def test_resolve_detects_cycles(workspace: Workspace):

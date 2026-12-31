@@ -26,22 +26,9 @@ export WORKSTATION_INSTALLATION_PATH=$INSTALLATION_BASE_PATH/$REPOSITORY_NAME
 
 set -e
 
-function initial_setup {
-    log_info "Initialisation"
-    ensure_xcode
-    ensure_rosetta
-    ensure_local_file
-    ensure_essentials
-    ensure_gpg
-    ensure_workstation_repository
+# Functions for every system; _setup_macos.sh and _setup_ubuntu.sh hold the others.
 
-    # sh $WORKSTATION_INSTALLATION_PATH/setup.d/0*.sh
-    ensure_prerequisites
-
-    restart_gpg
-    next_step_instructions
-}
-
+# The machine config; the arguments are the profiles to choose from
 function ensure_local_file {
     log_info "Ensure local profile file"
     touch $PROFILE_FILE
@@ -49,8 +36,8 @@ function ensure_local_file {
 
     # SELECT workstation profile
     if ! test_line_exists $PROFILE_FILE "WORKSTATION="; then
-        local WORKSTATION=$(menu "Select installation profile" personal freetrade quit)
-        if [[ $WORKSTATION == "quit" ]]; then
+        local WORKSTATION=$(menu "Select installation profile" "$@" quit)
+        if [[ -z $WORKSTATION || $WORKSTATION == "quit" ]]; then
             echo "bye"
             exit 1
         fi
@@ -59,16 +46,6 @@ function ensure_local_file {
     fi
     log_info "Ensure ARCH in local profile"
     ensure_line $PROFILE_FILE "ARCH=" "export ARCH=$(uname -m)"
-
-    log_info "Ensure BREW_HOME in local profile"
-    # STORE Brew Home
-    if ! test_line_exists $PROFILE_FILE "BREW_HOME="; then
-        if [ $(uname -m) = "x86_64" ]; then
-            echo "export BREW_HOME=/usr/local" >> $PROFILE_FILE
-        else
-            echo "export BREW_HOME=/opt/homebrew" >> $PROFILE_FILE
-        fi
-    fi
 
     # STORE System Python Path
     ensure_line $PROFILE_FILE "SYSTEM_PYTHON=" "export SYSTEM_PYTHON=/usr/bin/python3"
@@ -82,97 +59,27 @@ function ensure_local_file {
     log_result "Env: WORKSTATION=$WORKSTATION"
     log_result "Env: WORKSTATION_INSTALLATION_PATH=$WORKSTATION_INSTALLATION_PATH"
     log_result "Env: ARCH=$ARCH"
-    log_result "Env: BREW_HOME=$BREW_HOME"
     log_result "Env: SYSTEM_PYTHON=$SYSTEM_PYTHON"
     log_result "Env: SYSTEM_PIP=$SYSTEM_PIP"
     log_result "Env: SYSTEM_PYTHON_INSTALL_PATH=$SYSTEM_PYTHON_INSTALL_PATH"
 }
 
-function ensure_essentials {
-    log_info "Installing essentials..."
-    if ! is_installed brew; then
-        log_info "Installing: brew..."
-        /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-        log_result "Brew installed"
-    else
-        log_info "Updating: brew..."
-        brew update
-        brew upgrade
-        log_result "Brew updated"
-    fi
-    eval "$($BREW_HOME/bin/brew shellenv)"
-    log_info "Homebrew paths setup in this environment"
-    mkdir -p $HOME/opt/bin
-
-    brew_install mas
-    brew_install git
-    # brew_install nvm
-    # brew_install "rustup-init"
-    # rustup-init --no-modify-path -y
-    # brew_install uv
-}
-
-function ensure_xcode {
-    if type xcode-select >&- && xpath=$( xcode-select --print-path ) && test -d "${xpath}" && test -x "${xpath}" ; then
-        log_result "xcode-selected: installed"
-    else
-        log_info "Installing xcode-select"
-        set +e
-        xcode-select --install
-        set -e
-        sleep 3
-        read -p "Press [Enter] once the xcode installation is finished..."
-        log_result "xcode-selected: installed"
-    fi
-}
-
-function ensure_rosetta {
-    sudo softwareupdate --install-rosetta
-}
-
-function ensure_gpg {
-    if ! is_installed gpg; then
-        brew install gnupg
-    fi
-    if ! is_installed pinentry-mac; then
-        brew install pinentry-mac
-    fi
-    gpg -k
-    mkdir -p ~/.gnupg/
-    ensure_line $HOME/.gnupg/gpg-agent.conf pinentry-program "pinentry-program /opt/homebrew/bin/pinentry-mac"
-
-    restart_gpg
-    log_result "Initial GPG Setup complete"
-}
-
 function ensure_workstation_repository {
     mkdir -p $INSTALLATION_BASE_PATH
     ensure_repository $REPOSITORY $WORKSTATION_INSTALLATION_PATH
+    # To test a branch: WORKSTATION_BRANCH=<branch> before the setup command
+    if [ -n "$WORKSTATION_BRANCH" ]; then
+        (cd $WORKSTATION_INSTALLATION_PATH; git switch $WORKSTATION_BRANCH)
+        log_result "Repository branch: $WORKSTATION_BRANCH"
+    fi
 }
-
-function next_step_instructions {
-    log_br
-    log_result "Initial setup completed"
-    log_info "Next Steps:"
-    log_br
-    log_info "cd $WORKSTATION_INSTALLATION_PATH"
-    log_info "sh upgrade.sh"
-}
-
-function restart_gpg {
-    log_info "Restarting GPG..."
-    killall gpg-agent || true
-    gpg-agent --daemon --homedir $HOME/.gnupg
-    export SSH_AUTH_SOCK=$HOME/.gnupg/S.gpg-agent.ssh
-    log_result "GPG restarted"
-}
-export -f restart_gpg
 
 function ensure_repository {
     local url=$1
     local repo_path=$2
 
-    if [ ! -d $repo_path ] ; then
+    # Not just the folder: an interrupted setup can leave it empty
+    if [ ! -e $repo_path/.git ] ; then
         log_info "Cloning $url into $repo_path..."
         git clone --recurse-submodules -j8 $url $repo_path
         log_result "Repository $url cloned into $repo_path"
@@ -196,14 +103,14 @@ function clone_repository {
     if [ ! -d $repo_path ] ; then
         log_info "Cloning $url into $repo_path..."
         git clone $url $repo_path
-        if [[ -ne "$branch" ]]; then
-            git checkout $branch
+        if [[ -n "$branch" ]]; then
+            (cd $repo_path; git checkout $branch)
         fi
         log_result "Repository $url cloned into $repo_path"
     else
         log_info "Updating $url..."
-        if [[ -ne "$branch" ]]; then
-            git checkout $branch
+        if [[ -n "$branch" ]]; then
+            (cd $repo_path; git checkout $branch)
         fi
         (cd $repo_path; git pull)
         log_result "Repository $url ($repo_path) updated"
@@ -241,6 +148,10 @@ function ensure_line {
     local line=$3
 
     if ! test_line_exists $filename $linetest; then
+        # A last line without a line end would get this one glued to it
+        if [ -s $filename ] && [ -n "$(tail -c 1 $filename)" ]; then
+            echo >> $filename
+        fi
         echo $line >> $filename
     fi
 }
@@ -262,39 +173,6 @@ function test_line_exists {
     return $ret
 }
 export -f test_line_exists
-
-function brew_install {
-    local package=$1
-    if ! is_installed $package; then
-        log_info "Installing $package"
-        brew install $package
-        log_result "$package: installed"
-    else
-        log_result "$package: nochange"
-    fi
-}
-export -f brew_install
-
-function is_brew_installed {
-    local package=$1
-    local res
-    res=$(brew info --days 0 $package)
-    local ret=$?
-
-    if [ "$ret" -ne "0" ]; then
-        echo "Not even exists"
-        return 1
-    fi
-
-    if $(echo $res | grep "Not installed"); then
-        echo "Not installed found"
-        return 1
-    else
-        echo "Not installed not found"
-        return 0
-    fi
-}
-export -f is_brew_installed
 
 function is_installed {
     local program=$1
@@ -362,12 +240,152 @@ function log_warn {
 export -f log_warn
 
 
-function ensure_prerequisites {
-    log_step "Installing prerequisites (steps/0*)"
-    # STEP_FILTER="0*" run_steps
-    sh $WORKSTATION_INSTALLATION_PATH/prerequisites.sh
+_insert_line_after() {
+  local file="$1" line_number="$2" line="$3"
+  if [[ -L $file ]]; then
+    echo "refusing to edit symlink: $file -> $(readlink "$file")" >&2
+    return 1
+  fi
+  local tmp
+  tmp="$(mktemp)" || return 1
+  awk -v n="$line_number" -v line="$line" '
+    BEGIN   { if (n == 0) print line }
+            { print }
+    NR == n { print line }
+    END     { if (n == -1) print line }
+  ' "$file" > "$tmp" && cat "$tmp" > "$file"
+  rm -f "$tmp"
 }
-export -f ensure_prerequisites
+
+export -f _insert_line_after
+
+
+# Ubuntu: packages from their maker's own apt repository. It's set up with the first install, in one sudo;
+# after that `ws update`'s apt upgrade keeps them current.
+# The list and keyring names are the maker's: some packages write those files themselves too.
+# Usage: apt_install_from <list name> <keyring name> <key url> "<url> <suite> <component>" <package>...
+function apt_install_from {
+    local package missing=
+    for package in "${@:5}"; do
+        if ! dpkg-query -W -f '${Status}' $package 2>/dev/null | grep -q '^install ok installed$'; then missing=1; fi
+    done
+    if [ -z "$missing" ]; then
+        echo "Already installed: ${*:5}"
+        return 0
+    fi
+    sudo bash -c '
+        set -eo pipefail
+        list=/etc/apt/sources.list.d/$1.list
+        keyring=/usr/share/keyrings/$2
+        key=$(mktemp)
+        curl -fsSL "$3" -o $key
+        # apt wants .gpg files binary, .asc ones as text
+        if [[ $keyring == *.gpg ]] && grep -q "BEGIN PGP" $key; then gpg --dearmor --yes --output $keyring $key; else cp $key $keyring; fi
+        chmod 644 $keyring
+        rm $key
+        echo "deb [arch=$(dpkg --print-architecture) signed-by=$keyring] $4" > $list
+        apt-get update
+        apt-get install -y "${@:5}"
+    ' apt "$@"
+}
+export -f apt_install_from
+
+# The tag of a GitHub repository's latest release, such as v1.2.3: github_latest <owner>/<name>
+function github_latest {
+    local url
+    url=$(curl -fsSL -o /dev/null -w '%{url_effective}' "https://github.com/$1/releases/latest")
+    if [[ "$url" != */releases/tag/* ]]; then
+        echo "No release found for $1: $url" >&2
+        return 1
+    fi
+    echo "${url##*/releases/tag/}"
+}
+export -f github_latest
+
+# Ubuntu: for what needs pcscd (the YubiKey tools). It holds the card reader, so GPG has to go through it too,
+# or it no longer finds the YubiKey.
+function gpg_through_pcscd {
+    local conf=$HOME/.gnupg/scdaemon.conf
+    if ! grep -qsx disable-ccid $conf; then
+        mkdir -p -m 700 $HOME/.gnupg
+        ensure_line $conf disable-ccid disable-ccid
+        gpgconf --kill scdaemon
+        # It couldn't get the reader while GPG had it, and doesn't try again by itself
+        sudo systemctl restart pcscd
+    fi
+}
+export -f gpg_through_pcscd
+
+# An application's own zshrc lines: link its `zshrc` file where dotfiles/zshrc sources it.
+# Call from a run step; call unlink_zshrc_snippet from its uninstall step.
+ZSHRC_SNIPPETS="$HOME/.config/zsh/zshrc.d"
+
+function link_zshrc_snippet() {
+  mkdir -p "$ZSHRC_SNIPPETS"
+  ln -sfn "$APP_DIR/zshrc" "$ZSHRC_SNIPPETS/$APP_ID.zsh"
+}
+export -f link_zshrc_snippet
+
+function unlink_zshrc_snippet() {
+  local link="$ZSHRC_SNIPPETS/$APP_ID.zsh"
+  if [ -L "$link" ]; then rm "$link"; fi
+}
+export -f unlink_zshrc_snippet
+
+function ensure_zprofile_source() {
+  local file="${1:-$HOME/.zprofile}"
+  local line='source $WORKSTATION_INSTALLATION_PATH/dotfiles/zprofile'
+  touch "$file"
+  grep -qxF -- "$line" "$file" || _insert_line_after "$file" -1 "$line"
+}
+export -f ensure_zprofile_source
+
+function ensure_zlogin_source() {
+  local file="${1:-$HOME/.zlogin}"
+  local line='source $WORKSTATION_INSTALLATION_PATH/dotfiles/zlogin'
+  touch "$file"
+  grep -qxF -- "$line" "$file" || _insert_line_after "$file" -1 "$line"
+}
+export -f ensure_zlogin_source
+
+
+
+function ensure_zshrc_source() {
+  local file="${1:-$HOME/.zshrc}"
+  local line='source $WORKSTATION_INSTALLATION_PATH/dotfiles/zshrc'
+
+  touch "$file"
+  grep -qxF -- "$line" "$file" || _insert_line_after "$file" -1 "$line"
+}
+
+export -f ensure_zshrc_source
+
+
+function ensure_zshenv_source() {
+  local file="${1:-$HOME/.zshenv}"
+  local config_line='source ~/.workstation-setup-config'
+  local zshenv_line='source $WORKSTATION_INSTALLATION_PATH/dotfiles/zshenv'
+
+  touch "$file"
+
+  local first_config last_zshenv
+  first_config="$(grep -nxF -- "$config_line" "$file" | head -n1 | cut -d: -f1)"
+  last_zshenv="$(grep -nxF -- "$zshenv_line" "$file" | tail -n1 | cut -d: -f1)"
+
+  if [[ -n $last_zshenv ]]; then
+    if [[ -z $first_config || $first_config -gt $last_zshenv ]]; then
+      _insert_line_after "$file" 0 "$config_line"
+    fi
+  elif [[ -n $first_config ]]; then
+    _insert_line_after "$file" -1 "$zshenv_line"
+  else
+    _insert_line_after "$file" 0 "$config_line"
+    _insert_line_after "$file" -1 "$zshenv_line"
+  fi
+}
+
+export -f ensure_zshenv_source
+
 
 # function run_steps {
 #     filter=${STEP_FILTER:-*}
@@ -536,5 +554,154 @@ function run_substage {
         fi
     done
 }
+
+# macOS only: the first setup and Homebrew. Shared functions are in _setup_functions.sh.
+
+function initial_setup {
+    log_info "Initialisation"
+    ensure_xcode
+    ensure_rosetta
+    ensure_local_file personal freetrade
+    ensure_brew_home
+    ensure_essentials
+    ensure_gpg
+    ensure_workstation_repository
+
+    # sh $WORKSTATION_INSTALLATION_PATH/setup.d/0*.sh
+    ensure_prerequisites
+
+    restart_gpg
+    next_step_instructions
+}
+
+function ensure_brew_home {
+    log_info "Ensure BREW_HOME in local profile"
+    # STORE Brew Home
+    if ! test_line_exists $PROFILE_FILE "BREW_HOME="; then
+        if [ $(uname -m) = "x86_64" ]; then
+            echo "export BREW_HOME=/usr/local" >> $PROFILE_FILE
+        else
+            echo "export BREW_HOME=/opt/homebrew" >> $PROFILE_FILE
+        fi
+    fi
+
+    source $PROFILE_FILE
+    log_result "Env: BREW_HOME=$BREW_HOME"
+}
+
+function ensure_essentials {
+    log_info "Installing essentials..."
+    if ! is_installed brew; then
+        log_info "Installing: brew..."
+        /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+        log_result "Brew installed"
+    else
+        log_info "Updating: brew..."
+        brew update
+        brew upgrade
+        log_result "Brew updated"
+    fi
+    eval "$($BREW_HOME/bin/brew shellenv)"
+    log_info "Homebrew paths setup in this environment"
+    mkdir -p $HOME/opt/bin
+
+    brew_install mas
+    brew_install git
+    # brew_install nvm
+    # brew_install "rustup-init"
+    # rustup-init --no-modify-path -y
+    # brew_install uv
+}
+
+function ensure_xcode {
+    if type xcode-select >&- && xpath=$( xcode-select --print-path ) && test -d "${xpath}" && test -x "${xpath}" ; then
+        log_result "xcode-selected: installed"
+    else
+        log_info "Installing xcode-select"
+        set +e
+        xcode-select --install
+        set -e
+        sleep 3
+        read -p "Press [Enter] once the xcode installation is finished..."
+        log_result "xcode-selected: installed"
+    fi
+}
+
+function ensure_rosetta {
+    sudo softwareupdate --install-rosetta
+}
+
+function ensure_gpg {
+    if ! is_installed gpg; then
+        brew install gnupg
+    fi
+    if ! is_installed pinentry-mac; then
+        brew install pinentry-mac
+    fi
+    gpg -k
+    mkdir -p ~/.gnupg/
+    ensure_line $HOME/.gnupg/gpg-agent.conf pinentry-program "pinentry-program /opt/homebrew/bin/pinentry-mac"
+
+    restart_gpg
+    log_result "Initial GPG Setup complete"
+}
+
+function next_step_instructions {
+    log_br
+    log_result "Initial setup completed"
+    log_info "Next Steps:"
+    log_br
+    log_info "cd $WORKSTATION_INSTALLATION_PATH"
+    log_info "sh upgrade.sh"
+}
+
+function restart_gpg {
+    log_info "Restarting GPG..."
+    killall gpg-agent || true
+    gpg-agent --daemon --homedir $HOME/.gnupg
+    export SSH_AUTH_SOCK=$HOME/.gnupg/S.gpg-agent.ssh
+    log_result "GPG restarted"
+}
+export -f restart_gpg
+
+function ensure_prerequisites {
+    log_step "Installing prerequisites (steps/0*)"
+    # STEP_FILTER="0*" run_steps
+    sh $WORKSTATION_INSTALLATION_PATH/prerequisites.sh
+}
+export -f ensure_prerequisites
+
+function brew_install {
+    local package=$1
+    if ! is_installed $package; then
+        log_info "Installing $package"
+        brew install $package
+        log_result "$package: installed"
+    else
+        log_result "$package: nochange"
+    fi
+}
+export -f brew_install
+
+function is_brew_installed {
+    local package=$1
+    local res
+    res=$(brew info --days 0 $package)
+    local ret=$?
+
+    if [ "$ret" -ne "0" ]; then
+        echo "Not even exists"
+        return 1
+    fi
+
+    if $(echo $res | grep "Not installed"); then
+        echo "Not installed found"
+        return 1
+    else
+        echo "Not installed not found"
+        return 0
+    fi
+}
+export -f is_brew_installed
 
 initial_setup

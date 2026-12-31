@@ -46,8 +46,9 @@ README or step for it. Commit it in the `sensitive` repository, not here.
 ```
 applications/agentic-apps/skill-<name>/
   README.md          # the application's description (below)
-  10-run.sh          # links the payload; runs on every update
-  90-uninstall.sh    # removes the link
+  shared/            # the steps, the same on macOS and Ubuntu
+    10-run.sh        # links the payload; runs on every update
+    90-uninstall.sh  # removes the link
   skill/             # the payload, linked as ~/.claude/skills/<name>
     SKILL.md
     scripts/ ...     # optional
@@ -64,8 +65,10 @@ A mod or plugin has `plugin/` instead of `skill/`:
     skills/<skill>/SKILL.md      # a plugin's skills, if it has any
 ```
 
-Only files directly in the app folder whose names end in `run.sh`, `once.sh`, `uninstall.sh`
-or `Brewfile` are steps. Anything in a subfolder is just a file.
+Only files directly in `shared/` whose names end in `run.sh`, `once.sh` or `uninstall.sh` are
+steps. Anything elsewhere is just a file. An app with only `shared/` is for every platform; one
+that needs something else on macOS or Ubuntu also has `macos/` or `ubuntu/`, see "Platforms" in
+`manager/README.md`.
 
 ## README.md
 
@@ -96,7 +99,7 @@ dependencies: [claude-code]
 
 ## The steps
 
-`10-run.sh` (replace `<name>` and, for a mod or plugin, `skill` with `plugin`):
+`shared/10-run.sh` (replace `<name>` and, for a mod or plugin, `skill` with `plugin`):
 
 ```bash
 # Link the payload where Claude Code picks it up
@@ -110,7 +113,7 @@ fi
 ln -sfn "$APP_DIR/skill" "$link"
 ```
 
-`90-uninstall.sh`:
+`shared/90-uninstall.sh`:
 
 ```bash
 link="$HOME/.claude/skills/<name>"

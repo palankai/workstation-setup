@@ -15,3 +15,5 @@ legacy: components/desktop/obsidian
 Obsidian, knowledge base on top of a local folder of Markdown files.
 
 <https://obsidian.md/>
+
+The vaults live in `~/Obsidian`, which is created on every machine. Their content is not set up here.

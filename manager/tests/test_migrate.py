@@ -7,7 +7,7 @@ from workstation_manager.core import Workspace
 from workstation_manager.core.state import State, file_sha256
 from workstation_manager.migrate import migrate
 
-from .test_core import workspace, write_app  # noqa: F401
+from .test_core import workspace, write_app, write_step  # noqa: F401
 
 INSTALLER = "curl -fsSL https://example.com/install | sh\n"
 
@@ -21,7 +21,7 @@ def old_setup(workspace: Workspace, tmp_path: Path) -> Path:  # noqa: F811
     app = workspace.catalog().get("claude-code").path
     readme = app / "README.md"
     readme.write_text(readme.read_text().replace("---\n\n", "legacy: components/ai/claude-code\n---\n\n"))
-    (app / "10-once.sh").write_text(INSTALLER)
+    write_step(app, "10-once.sh", INSTALLER)
     (app / "config" / "hooks").mkdir(parents=True)
     markers = workspace.root / "targets" / "dev" / ".once"
     markers.mkdir(parents=True)
@@ -44,7 +44,7 @@ def test_records_once_steps_the_old_setup_ran(workspace: Workspace, old_setup: P
     )
     record = State(old_setup / "state").once_record("claude-code", "10-once.sh")
     app = workspace.catalog().get("claude-code").path
-    assert record.sha256 == file_sha256(app / "10-once.sh")
+    assert record.sha256 == file_sha256(app / "shared" / "10-once.sh")
 
 
 def test_a_changed_once_step_keeps_the_old_hash(workspace: Workspace, old_setup: Path):  # noqa: F811

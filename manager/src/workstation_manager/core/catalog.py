@@ -7,6 +7,8 @@ from typing import Literal
 
 from ruamel.yaml import YAML, YAMLError
 
+from .platforms import PLATFORMS, SHARED, current_platform
+
 README = "README.md"
 FRONTMATTER_DELIMITER = "---"
 APPLICATION_STEREOTYPE = "application"
@@ -16,9 +18,10 @@ DEFAULT_ORDER = 100
 # Space-separated in APP_OPTIONS, so no spaces
 OPTION_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 
-StepKind = Literal["brewfile", "run", "once", "uninstall", "generate"]
+StepKind = Literal["brewfile", "aptfile", "run", "once", "uninstall", "generate"]
 STEP_KINDS: tuple[tuple[StepKind, re.Pattern[str]], ...] = (
     ("brewfile", re.compile(r"Brewfile$")),
+    ("aptfile", re.compile(r"Aptfile$")),
     ("once", re.compile(r"once\.(sh|py)$")),
     ("run", re.compile(r"run\.(sh|py)$")),
     ("uninstall", re.compile(r"uninstall\.(sh|py)$")),
@@ -33,10 +36,16 @@ class CatalogError(Exception):
 
 @dataclass(frozen=True)
 class Step:
-    """An instruction file at the top of an application folder, run in name order."""
+    """An instruction file in an application's shared or platform folder, run in name order."""
 
+    # Relative to the application's folder, such as macos/00-Brewfile
     file: str
     kind: StepKind
+
+    @property
+    def name(self) -> str:
+        """The file name alone: once steps are recorded by it, so moving one between folders doesn't rerun it."""
+        return Path(self.file).name
 
 
 @dataclass(frozen=True)
@@ -61,6 +70,9 @@ class Application:
     order: int
     # Choices a profile can switch on, by id, with a label; steps get the chosen ones as APP_OPTIONS
     options: dict[str, str]
+    # Platforms it can be installed on: those it has a folder for, or all without any
+    platforms: tuple[str, ...]
+    # This platform's and the shared ones; none when it isn't for this platform
     steps: tuple[Step, ...]
     path: Path
     body: str
@@ -147,26 +159,28 @@ class Catalog:
         return ordered
 
 
-def load_catalog(root: Path, *more: Path) -> Catalog:
-    """Load every application under root and the other roots; folders can be nested freely."""
-    return Catalog(root, (a for folder in (root, *more) for a in find_applications(folder)))
+def load_catalog(root: Path, *more: Path, platform: str | None = None) -> Catalog:
+    """Load every application under root and the other roots; folders can be nested freely.
+    Steps are those for the platform, this machine's by default."""
+    platform = platform or current_platform()
+    return Catalog(root, (a for folder in (root, *more) for a in find_applications(folder, platform)))
 
 
-def find_applications(folder: Path) -> Iterator[Application]:
+def find_applications(folder: Path, platform: str) -> Iterator[Application]:
     """A folder whose README declares the application stereotype is an application;
     any other folder is a container that's searched for more applications."""
     readme = folder / README
     if readme.is_file():
         meta, body = split_frontmatter(readme)
         if meta.get("stereotype") == APPLICATION_STEREOTYPE:
-            yield load_application(readme, meta, body)
+            yield load_application(readme, meta, body, platform)
             return
     for child in sorted(folder.iterdir()):
         if child.is_dir() and not child.name.startswith((".", "__")):
-            yield from find_applications(child)
+            yield from find_applications(child, platform)
 
 
-def load_application(readme: Path, meta: dict, body: str) -> Application:
+def load_application(readme: Path, meta: dict, body: str, platform: str) -> Application:
     try:
         id = meta["id"]
         name = meta["name"]
@@ -188,6 +202,7 @@ def load_application(readme: Path, meta: dict, body: str) -> Application:
         isinstance(k, str) and OPTION_RE.match(k) and isinstance(v, str) for k, v in options.items()
     ):
         raise CatalogError(f"{readme}: 'options' must map option ids (lowercase, digits, -) to labels")
+    platforms = tuple(p for p in PLATFORMS if (readme.parent / p).is_dir()) or PLATFORMS
     return Application(
         id=str(id),
         name=str(name),
@@ -199,20 +214,32 @@ def load_application(readme: Path, meta: dict, body: str) -> Application:
         **flags,
         order=order,
         options=dict(options),
-        steps=find_steps(readme.parent),
+        platforms=platforms,
+        steps=find_steps(readme.parent, platform) if platform in platforms else (),
         path=readme.parent,
         body=body,
     )
 
 
-def find_steps(folder: Path) -> tuple[Step, ...]:
-    steps = []
-    for file in sorted(p for p in folder.iterdir() if p.is_file()):
-        for kind, pattern in STEP_KINDS:
-            if pattern.search(file.name):
-                steps.append(Step(file.name, kind))
-                break
-    return tuple(steps)
+def step_kind(file: Path) -> StepKind | None:
+    return next((kind for kind, pattern in STEP_KINDS if pattern.search(file.name)), None)
+
+
+def find_steps(folder: Path, platform: str) -> tuple[Step, ...]:
+    if misplaced := [p.name for p in sorted(folder.iterdir()) if p.is_file() and step_kind(p)]:
+        raise CatalogError(
+            f"{folder}: steps belong in {', '.join(PLATFORMS)} or {SHARED}, not next to the README: "
+            f"{', '.join(misplaced)}"
+        )
+    steps: dict[str, Step] = {}
+    for part in (SHARED, platform):
+        for file in (folder / part).iterdir() if (folder / part).is_dir() else ():
+            if not file.is_file() or not (kind := step_kind(file)):
+                continue
+            if file.name in steps:
+                raise CatalogError(f"{folder}: '{file.name}' is in both {SHARED} and {part}")
+            steps[file.name] = Step(f"{part}/{file.name}", kind)
+    return tuple(steps[name] for name in sorted(steps))
 
 
 def set_flag(readme: Path, flag: str, value: bool) -> None:

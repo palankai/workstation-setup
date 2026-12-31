@@ -1,0 +1,4 @@
+git
+git-extras
+git-lfs  # git large file support
+gh       # github cli

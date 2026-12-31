@@ -52,14 +52,14 @@ def seed_once(
     for old, application in sorted(legacy.items()):
         if not old.is_dir():
             continue
-        once_steps = [s.file for s in application.steps if s.kind == "once"]
+        once_steps = {s.name: application.path / s.file for s in application.steps if s.kind == "once"}
         for file in sorted(p for p in old.iterdir() if p.is_file() and ONCE_PATTERN.search(p.name)):
             marker = markers / f"installed-{old_lock(root, old, file.name)}-once"
             if not marker.is_file():
                 continue
             sha = file_sha256(file)
-            same = [s for s in once_steps if file_sha256(application.path / s) == sha]
-            step = same[0] if same else once_steps[0] if len(once_steps) == 1 else None
+            same = [name for name, path in once_steps.items() if file_sha256(path) == sha]
+            step = same[0] if same else next(iter(once_steps)) if len(once_steps) == 1 else None
             if step is None:
                 yield f"! once {application.id}: no step matches {file.relative_to(root)}"
             elif state.once_record(application.id, step):

@@ -1,1 +1,0 @@
-rustup toolchain install nightly

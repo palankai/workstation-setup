@@ -8,7 +8,7 @@ import webbrowser
 from collections.abc import Collection
 from pathlib import Path
 
-from .core import CatalogError, ProfileError, UninstallError, Workspace, WorkspaceError, set_flag
+from .core import CatalogError, PlatformError, ProfileError, UninstallError, Workspace, WorkspaceError, set_flag
 from .core.runs import RUNS, RunLog, list_runs, load_run, prune_runs, uninstalled
 from .core.state import State, StateError, default_state_dir
 from .core.query import search
@@ -81,16 +81,16 @@ def main(argv: list[str] | None = None) -> None:
         parents=[selection],
         help="install and update applications",
         description="Without a query: brew update, uninstalls, brew upgrade, every application's "
-        "steps, then brew autoremove and cleanup. With a query: only the matching applications' "
+        "steps, then brew autoremove and cleanup; on Ubuntu, apt update, upgrade and autoremove come first. With a query: only the matching applications' "
         "steps, or uninstall steps for those marked for uninstall.",
     )
     update.add_argument(
-        "--no-brew", action="store_true", help="skip brew entirely, including Brewfile steps"
+        "--no-brew", action="store_true", help="skip brew (apt on Ubuntu) entirely, including Brewfile and Aptfile steps"
     )
     update.add_argument(
         "--brew-only",
         action="store_true",
-        help="only brew update, upgrade and cleanup; no application steps",
+        help="only brew update, upgrade and cleanup (apt's on Ubuntu); no application steps",
     )
     update.add_argument("--fail-fast", action="store_true", help="stop at the first failure")
     update.add_argument(
@@ -198,7 +198,7 @@ def main(argv: list[str] | None = None) -> None:
     scaffold = commands.add_parser(
         "scaffold-uninstall",
         help="write uninstall steps for applications installed by Brewfiles alone",
-        description="Writes 90-uninstall.sh into applications whose only steps are Brewfiles of brew, "
+        description="Writes macos/90-uninstall.sh into applications whose only steps are Brewfiles of brew, "
         "cask and tap lines: it uninstalls their formulae and casks (not taps). Regenerates files it "
         "wrote before; leaves hand-written uninstall steps and packages shared with other "
         "applications alone.",
@@ -280,7 +280,7 @@ def main(argv: list[str] | None = None) -> None:
             run_report(workspace, state_dir, args)
         elif args.command == "cleanup":
             run_cleanup(state_dir, args.keep, args.older_than, args.dry_run)
-    except (WorkspaceError, CatalogError, ProfileError, StateError, PlanError, UninstallError) as e:
+    except (WorkspaceError, CatalogError, ProfileError, StateError, PlanError, PlatformError, UninstallError) as e:
         sys.exit(f"error: {e}")
     except KeyboardInterrupt:
         sys.exit(130)

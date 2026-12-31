@@ -1,0 +1,72 @@
+// Zed settings
+//
+// For information on how to configure Zed, see the Zed
+// documentation: https://zed.dev/docs/configuring-zed
+//
+// To see all of Zed's default settings without changing your
+// custom settings, run `zed: open default settings` from the
+// command palette (cmd-shift-p / ctrl-shift-p)
+{
+  "auto_install_extensions": {
+    "catppuccin": true,
+    "clean-vscode-icons": true,
+    "colored-zed-icons-theme": true,
+    "dracula": true,
+    "git-firefly": true,
+    "html": true,
+    "make": true,
+    "material-icon-theme": true,
+    "terraform": true,
+    "toml": true,
+    "vscode-dark-modern": true
+  },
+  "edit_predictions": {
+    "mode": "subtle",
+    "provider": "copilot"
+  },
+  "cli_default_open_behavior": "new_window",
+  "agent_servers": {
+    "github-copilot-cli": {
+      "type": "registry"
+    },
+    "gemini": {
+      "type": "registry"
+    },
+    "claude-acp": {
+      "default_config_options": {
+        "model": "sonnet",
+        "mode": "auto"
+      },
+      "type": "registry"
+    }
+  },
+  "project_panel": {
+    "dock": "left"
+  },
+  "outline_panel": {
+    "dock": "left"
+  },
+  "collaboration_panel": {
+    "dock": "left"
+  },
+  "agent": {
+    "dock": "right",
+    "favorite_models": [],
+    "model_parameters": []
+  },
+  "git_panel": {
+    "group_by": "staging",
+    "tree_view": true,
+    "dock": "left"
+  },
+  "theme": "Gruvbox Dark",
+  "inlay_hints": {
+    "toggle_on_modifiers_press": {
+      "control": true,
+      "alt": true
+    }
+  },
+  "icon_theme": "Material Icon Theme",
+  "ui_font_size": 16,
+  "buffer_font_size": 15
+}

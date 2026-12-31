@@ -1,0 +1,16 @@
+# What building a Python needs: https://github.com/pyenv/pyenv/wiki#suggested-build-environment
+build-essential
+git
+libbz2-dev
+libffi-dev
+liblzma-dev
+libncurses-dev
+libreadline-dev
+libsqlite3-dev
+libssl-dev
+libxml2-dev
+libxmlsec1-dev
+libzstd-dev
+tk-dev
+xz-utils
+zlib1g-dev

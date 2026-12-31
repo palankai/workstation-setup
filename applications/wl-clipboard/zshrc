@@ -1,0 +1,3 @@
+# The macOS names; like pbpaste, without a newline added at the end
+alias pbcopy="wl-copy"
+alias pbpaste="wl-paste --no-newline"
