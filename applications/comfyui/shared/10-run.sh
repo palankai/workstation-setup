@@ -1,21 +1,21 @@
 # ComfyUI from source, at its latest release tag, with its own virtual environment
 set -eu
-dir="$HOME/opt/Applications/ComfyUI"
+dir="$HOME/opt/applications/ComfyUI"
 url=https://github.com/comfyanonymous/ComfyUI.git
 
 # It used to be in ~/opt/src: move it with its models and pictures, and leave a link for what still looks there.
-# The virtual environment has the old path in it, so it's built again.
 old="$HOME/opt/src/ComfyUI"
 if [ -d "$old" ] && [ ! -L "$old" ] && [ ! -e "$dir" ]; then
   mkdir -p "$(dirname "$dir")"
   mv "$old" "$dir"
   ln -s "$dir" "$old"
-  rm -rf "$dir/.venv"
   echo "Moved from $old"
 fi
 
 mkdir -p "$dir"
 cd "$dir"
+# A virtual environment has its path in it: after a move it's built again
+if [ -d .venv ] && ! grep -qF "$dir/.venv" .venv/bin/activate; then rm -rf .venv; fi
 force=""
 if [ ! -d .git ]; then
   # init instead of clone: after an uninstall the folder still holds models and pictures

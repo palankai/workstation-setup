@@ -1,9 +1,12 @@
 # https://www.yubico.com/products/yubico-authenticator/: a folder with the app, there's no package
 gpg_through_pcscd
 version="$(github_latest Yubico/yubioath-flutter)"
-dir="$HOME/opt/Applications/yubico-authenticator"
+dir="$HOME/opt/applications/yubico-authenticator"
 if [ "$(cat "$dir/version" 2>/dev/null)" = "$version" ]; then
     echo "Yubico Authenticator $version: nochange"
+    # The desktop entry has the folder's path in it
+    entry="$HOME/.local/share/applications/com.yubico.yubioath.desktop"
+    grep -qsF "$dir/" "$entry" || "$dir/desktop_integration.sh" --install
 else
     case "$(dpkg --print-architecture)" in amd64) arch=x64 ;; *) arch=arm64 ;; esac
     work="$(mktemp -d)"
