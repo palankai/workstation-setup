@@ -24,6 +24,8 @@ The repository doesn't contain any secrets.
 
 Idempotent, but needed only once.
 
+#### macOS
+
 Download and execute the `initial-setup.sh` file.
 
 Simplified install:
@@ -36,6 +38,35 @@ That script does the following:
 - Install requirements: homebrew and GPG
 - sets up GPG & ssh
 - Clones the repository
+
+#### Ubuntu
+
+Needs the latest LTS (26.04) or newer. Safe to run again if it stops halfway.
+
+```
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/palankai/workstation-setup/master/ubuntu-setup.sh)"
+```
+
+If `curl` is missing: `sudo apt install curl`.
+
+To test a branch, put it in both places:
+```
+WORKSTATION_BRANCH=ubuntu-support bash -c "$(curl -fsSL https://raw.githubusercontent.com/palankai/workstation-setup/ubuntu-support/ubuntu-setup.sh)"
+```
+
+That script does the following:
+- Updates the system's packages
+- Installs git, GPG and uv
+- Asks for the profile and writes the machine's config
+- Uses the YubiKey's SSH key for GitHub, unless GitHub already accepts another one
+- Clones the repository
+
+Then install the applications:
+```
+~/opt/workstation-setup/bin/ws update
+```
+
+Both setup scripts are generated: edit the `_*.sh` files and run `make`.
 
 ### 2. Start the setup process
 
