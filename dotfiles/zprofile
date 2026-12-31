@@ -1,6 +1,9 @@
 # Login shells: environment variables and PATH. Interactive settings go in zshrc.
 
-eval "$($BREW_HOME/bin/brew shellenv)"
+# Homebrew is only on some machines (not on Ubuntu)
+if [ -x "$BREW_HOME/bin/brew" ]; then
+    eval "$($BREW_HOME/bin/brew shellenv)"
+fi
 
 export PYENV_ROOT="$HOME/.pyenv"
 export BUN_INSTALL="$HOME/.bun"
@@ -33,8 +36,10 @@ source ~/.orbstack/shell/init.zsh 2>/dev/null || :
 
 path=($^path(N-/))
 
-export MANPATH="$HOME/opt/gnuman:$HOMEBREW_PREFIX/man${MANPATH+:$MANPATH}"
-export LIBRARY_PATH="$HOMEBREW_PREFIX/lib${LIBRARY_PATH+:$LIBRARY_PATH}"
+if [ -n "$HOMEBREW_PREFIX" ]; then
+    export MANPATH="$HOME/opt/gnuman:$HOMEBREW_PREFIX/man${MANPATH+:$MANPATH}"
+    export LIBRARY_PATH="$HOMEBREW_PREFIX/lib${LIBRARY_PATH+:$LIBRARY_PATH}"
+fi
 
 export EDITOR=vim
 export PAGER=less
