@@ -5,7 +5,7 @@ case " ${APP_OPTIONS:-} " in
   *) exit 0 ;;
 esac
 
-file="$HOME/opt/src/ComfyUI/models/checkpoints/bigASP_v2.safetensors"
+file="$HOME/opt/Applications/ComfyUI/models/checkpoints/bigASP_v2.safetensors"
 rev=0c28e01684c6a210673dcbd70feb581df6e5b7ea
 sha=6c77be501b95da35528431c224ccfb51b0ae948857431b3556db64e213cc1edf
 [ -f "$file" ] && exit 0
