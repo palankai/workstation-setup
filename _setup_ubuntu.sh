@@ -12,9 +12,12 @@ function initial_setup {
     ensure_local_file personal-ubuntu
     ensure_github_ssh
     ensure_workstation_repository
+    ensure_settings
+    ensure_gpg_key
 
     log_br
     log_result "Initial setup completed: $WORKSTATION_INSTALLATION_PATH"
+    log_info "Next: $WORKSTATION_INSTALLATION_PATH/bin/ws update"
     if [ -f /var/run/reboot-required ]; then
         log_warn "Restart the machine to finish the upgrade"
     fi
@@ -47,7 +50,7 @@ function ensure_essentials {
     log_info "Upgrading the installed packages..."
     sudo apt-get upgrade -y --with-new-pkgs   # new packages too, for new kernels
     log_info "Installing essentials..."
-    sudo apt-get install -y ca-certificates curl git gnupg openssh-client pinentry-curses python3 scdaemon
+    sudo apt-get install -y ca-certificates curl git gnupg openssh-client pinentry-curses pinentry-gnome3 python3 scdaemon
     mkdir -p $HOME/opt/bin
     log_result "Essentials installed"
 }
@@ -98,6 +101,55 @@ function ensure_github_ssh {
         exit 1
     fi
     log_result "GitHub SSH: works with the YubiKey"
+}
+
+# Git, SSH and GPG settings: the profile's own, and the shared ones
+function ensure_settings {
+    source $PROFILE_FILE
+    local dotfiles=$WORKSTATION_INSTALLATION_PATH/dotfiles
+    local private=$WORKSTATION_INSTALLATION_PATH/sensitive/targets/$WORKSTATION/dotfiles
+    mkdir -p $HOME/.ssh $HOME/.gnupg
+    chmod 700 $HOME/.ssh $HOME/.gnupg
+    link_setting $private/ssh_config $HOME/.ssh/config
+    link_setting $private/gitconfig $HOME/.gitconfig
+    link_setting $dotfiles/gitignore_global $HOME/.gitignore_global
+    link_setting $dotfiles/gnupg/gpg.conf $HOME/.gnupg/gpg.conf
+    link_setting $dotfiles/gnupg/gpg-agent.ubuntu.conf $HOME/.gnupg/gpg-agent.conf
+    gpgconf --reload gpg-agent
+}
+
+# Keeps a file that isn't a link as <name>.before-setup
+function link_setting {
+    local source=$1
+    local target=$2
+    if [ ! -f $source ]; then
+        log_warn "No such setting: $source"
+        exit 1
+    fi
+    if [ "$(readlink $target)" = "$source" ]; then
+        log_result "$target: nochange"
+        return 0
+    fi
+    if [ -e $target ] && [ ! -L $target ]; then
+        mv --backup=numbered $target $target.before-setup
+        log_info "$target: kept as $target.before-setup"
+    fi
+    ln -sfn $source $target
+    log_result "$target: linked"
+}
+
+# The public key; the private one stays on the YubiKey. Commits are signed with it.
+function ensure_gpg_key {
+    gpg --batch --quiet --import $WORKSTATION_INSTALLATION_PATH/sensitive/files/gpg/public_key.asc
+    local fingerprint
+    fingerprint=$(gpg --batch --with-colons --fingerprint $KEYID | awk -F: '$1 == "fpr" { print $10; exit }')
+    echo "$fingerprint:6:" | gpg --batch --quiet --import-ownertrust   # 6: my own key
+    # GPG notes which card holds the private key
+    if gpg --card-status > /dev/null 2>&1; then
+        log_result "GPG key: ready, on the YubiKey"
+    else
+        log_warn "GPG can't read the YubiKey: insert it and run gpg --card-status before signing"
+    fi
 }
 
 function github_accepts_ssh {

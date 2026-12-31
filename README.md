@@ -60,6 +60,7 @@ That script does the following:
 - Asks for the profile and writes the machine's config
 - Uses the YubiKey's SSH key for GitHub, unless GitHub already accepts another one
 - Clones the repository
+- Links the Git, SSH and GPG settings, and imports the GPG public key
 
 Then install the applications:
 ```
