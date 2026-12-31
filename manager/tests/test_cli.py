@@ -5,7 +5,7 @@ import pytest
 from workstation_manager.cli import main
 from workstation_manager.core import Workspace
 
-from .test_core import workspace  # noqa: F401
+from .test_core import workspace, write_step  # noqa: F401
 
 
 def ws(workspace: Workspace, *args: str) -> None:  # noqa: F811
@@ -66,7 +66,7 @@ def test_uninstall_keep_and_clear(workspace: Workspace, capsys, tmp_path, monkey
     ws(workspace, "uninstall", "--clear", "--profile", "dev")
     assert "Still marked, not uninstalled yet: bat" in capsys.readouterr().out
 
-    (workspace.catalog().get("bat").path / "90-uninstall.sh").write_text("true\n")
+    write_step(workspace.catalog().get("bat").path, "90-uninstall.sh", "true\n")
     with pytest.raises(SystemExit, match="0"):
         ws(workspace, "update", "--no-brew", "--profile", "dev", "bat")
     out = capsys.readouterr().out

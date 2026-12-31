@@ -15,4 +15,4 @@ homepage: https://github.com/bugaevc/wl-clipboard
 
 Copy and paste from the terminal on Linux (`wl-copy`, `wl-paste`), for Wayland desktops, Ubuntu's default.
 
-Ubuntu only: its steps are in `ubuntu/`. macOS has `pbcopy` and `pbpaste`.
+Ubuntu only. macOS has `pbcopy` and `pbpaste`.

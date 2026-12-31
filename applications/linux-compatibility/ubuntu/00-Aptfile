@@ -1,0 +1,23 @@
+# Ubuntu has the GNU tools already; these are the others from the Brewfile
+ack
+autoconf
+binutils
+curl
+gawk
+gettext
+htop
+iproute2
+less
+lsof
+make
+mc
+openssl
+patch
+procps   # watch
+pwgen
+screen
+tree
+usbutils  # lsusb
+vim
+wdiff
+wget

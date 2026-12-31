@@ -8,6 +8,10 @@ const STEP_LABELS: Record<StepKind, { label: string; className: string }> = {
     label: 'brew bundle',
     className: 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300',
   },
+  aptfile: {
+    label: 'apt packages',
+    className: 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300',
+  },
   once: {
     label: 'first install only',
     className: 'bg-sky-100 text-sky-800 dark:bg-sky-500/15 dark:text-sky-300',
