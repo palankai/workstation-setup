@@ -282,6 +282,8 @@ function gpg_through_pcscd {
         mkdir -p -m 700 $HOME/.gnupg
         ensure_line $conf disable-ccid disable-ccid
         gpgconf --kill scdaemon
+        # It couldn't get the reader while GPG had it, and doesn't try again by itself
+        sudo systemctl restart pcscd
     fi
 }
 export -f gpg_through_pcscd
