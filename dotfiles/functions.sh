@@ -204,7 +204,7 @@ function restart-gpg {
     export GPG_TTY=$(tty)
     # GPG Based SSH setup
     gpgconf --launch gpg-agent
-    export SSH_AUTH_SOCK=$HOME/.gnupg/S.gpg-agent.ssh
+    export SSH_AUTH_SOCK=$(gpgconf --list-dirs agent-ssh-socket)
 }
 
 alias ll='ls -lAFhG --color=always'
