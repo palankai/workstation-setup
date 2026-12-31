@@ -18,6 +18,7 @@ applications:
   - $ref: keepassxc
   - $ref: ledger-wallet
   - $ref: lsp-language-servers
+  - $ref: mod-status-band
   - $ref: nodejs
   - $ref: nvm-node-version-manager
   - $ref: obsidian
