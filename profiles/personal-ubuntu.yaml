@@ -35,6 +35,7 @@ applications:
   - $ref: system-pip
   - $ref: tfenv
   - $ref: ubuntu-desktop-settings
+  - $ref: ventures
   - $ref: vlc-media-player
   - $ref: ykman-yubikey-manager
   - $ref: yq-yaml-processor
