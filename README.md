@@ -1,9 +1,9 @@
-# Secretless Idempotent macOS setup
+# Secretless Idempotent macOS and Ubuntu setup
 
 Yet another migration from my previous setup.
 It seems Ansible isn't a viable option anymore.
 
-This repository contains my macOS configuration.
+This repository contains my macOS and Ubuntu configuration.
 Most of the steps are automated. The script might ask for the sudo password.
 There are some manual steps after the installation.
 The goal is not to fully automate but ensure the smoothest possible start on a new installation.
@@ -39,6 +39,12 @@ That script does the following:
 - sets up GPG & ssh
 - Clones the repository
 
+Then install uv, which `ws` needs, and the applications:
+```
+curl -LsSf https://astral.sh/uv/install.sh | sh
+~/opt/workstation-setup/bin/ws update
+```
+
 #### Ubuntu
 
 Needs the latest LTS (26.04) or newer. Safe to run again if it stops halfway.
@@ -49,9 +55,10 @@ bash -c "$(wget -qO- https://raw.githubusercontent.com/palankai/workstation-setu
 
 It uses `wget` because a new Ubuntu has no `curl`; the script installs that.
 
-To test a branch, put it in both places:
+Experimental: to test the setup from a new branch before it's merged, push the branch and put its name in both places
+instead of `<branch>`. (Ubuntu support was developed this way, on `ubuntu-support`, since merged into `master`.)
 ```
-WORKSTATION_BRANCH=ubuntu-support bash -c "$(wget -qO- https://raw.githubusercontent.com/palankai/workstation-setup/ubuntu-support/ubuntu-setup.sh)"
+WORKSTATION_BRANCH=<branch> bash -c "$(wget -qO- https://raw.githubusercontent.com/palankai/workstation-setup/<branch>/ubuntu-setup.sh)"
 ```
 
 That script does the following:
@@ -73,15 +80,15 @@ Log out and in again afterwards, to get zsh.
 
 Both setup scripts are generated: edit the `_*.sh` files and run `make`.
 
-### 2. Start the setup process
+### 2. Update the machine
 
 This can and should be repeated frequently
 
-In the `~/opt/workstation-setup` exectue:
+```
+~/opt/workstation-setup/bin/ws update
+```
 
-```
-sh setup.sh
-```
+`ws plan` shows what it would do. More in the [manager's README](manager/README.md).
 
 ### 3. Manual steps
 
@@ -90,9 +97,5 @@ Most of these steps need to be done once.
 
 ### 4. Manual applications
 
-- [Surfshark](https://surfshark.com/)
 - [Freecad Realthunder](https://github.com/realthunder/FreeCAD)
-- [Blender](https://www.blender.org/)
 - [SuperSlicer](https://github.com/supermerill/SuperSlicer)
-- [Bartender](https://www.macbartender.com/)
-- [Etcher](https://www.balena.io/etcher)
