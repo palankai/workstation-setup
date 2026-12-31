@@ -10,7 +10,6 @@ applications:
   - $ref: blender
   - $ref: brave-browser
   - $ref: btop-resource-monitor
-  - $ref: bun-js
   - $ref: claude-code
   - $ref: claude-desktop
   - $ref: cloud-sql-proxy
@@ -56,7 +55,6 @@ applications:
   - $ref: skill-refining-issues
   - $ref: skill-working-issues
   - $ref: slack
-  - $ref: sqlite-browser
   - $ref: sublime-text
   - $ref: surfshark-vpn
   - $ref: synology-drive
@@ -74,3 +72,5 @@ applications:
 options:
   comfyui: [bigasp-model]
   postgresql-18: [server]
+uninstall:
+  - $ref: bun-js
