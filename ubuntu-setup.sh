@@ -260,6 +260,60 @@ _insert_line_after() {
 export -f _insert_line_after
 
 
+# Ubuntu: packages from their maker's own apt repository. It's set up with the first install, in one sudo;
+# after that `ws update`'s apt upgrade keeps them current.
+# The list and keyring names are the maker's: some packages write those files themselves too.
+# Usage: apt_install_from <list name> <keyring name> <key url> "<url> <suite> <component>" <package>...
+function apt_install_from {
+    local package missing=
+    for package in "${@:5}"; do
+        if ! dpkg-query -W -f '${Status}' $package 2>/dev/null | grep -q '^install ok installed$'; then missing=1; fi
+    done
+    if [ -z "$missing" ]; then
+        echo "Already installed: ${*:5}"
+        return 0
+    fi
+    sudo bash -c '
+        set -eo pipefail
+        list=/etc/apt/sources.list.d/$1.list
+        keyring=/usr/share/keyrings/$2
+        key=$(mktemp)
+        curl -fsSL "$3" -o $key
+        # apt wants .gpg files binary, .asc ones as text
+        if [[ $keyring == *.gpg ]] && grep -q "BEGIN PGP" $key; then gpg --dearmor --yes --output $keyring $key; else cp $key $keyring; fi
+        chmod 644 $keyring
+        rm $key
+        echo "deb [arch=$(dpkg --print-architecture) signed-by=$keyring] $4" > $list
+        apt-get update
+        apt-get install -y "${@:5}"
+    ' apt "$@"
+}
+export -f apt_install_from
+
+# The tag of a GitHub repository's latest release, such as v1.2.3: github_latest <owner>/<name>
+function github_latest {
+    local url
+    url=$(curl -fsSL -o /dev/null -w '%{url_effective}' "https://github.com/$1/releases/latest")
+    if [[ "$url" != */releases/tag/* ]]; then
+        echo "No release found for $1: $url" >&2
+        return 1
+    fi
+    echo "${url##*/releases/tag/}"
+}
+export -f github_latest
+
+# Ubuntu: for what needs pcscd (the YubiKey tools). It holds the card reader, so GPG has to go through it too,
+# or it no longer finds the YubiKey.
+function gpg_through_pcscd {
+    local conf=$HOME/.gnupg/scdaemon.conf
+    if ! grep -qsx disable-ccid $conf; then
+        mkdir -p -m 700 $HOME/.gnupg
+        ensure_line $conf disable-ccid disable-ccid
+        gpgconf --kill scdaemon
+    fi
+}
+export -f gpg_through_pcscd
+
 # An application's own zshrc lines: link its `zshrc` file where dotfiles/zshrc sources it.
 # Call from a run step; call unlink_zshrc_snippet from its uninstall step.
 ZSHRC_SNIPPETS="$HOME/.config/zsh/zshrc.d"
@@ -517,6 +571,7 @@ function initial_setup {
     ensure_settings
     ensure_gpg_key
     ensure_sudo_yubikey
+    ensure_unlock_yubikey
 
     log_br
     log_result "Initial setup completed: $WORKSTATION_INSTALLATION_PATH"
@@ -602,8 +657,7 @@ function ensure_github_ssh {
     chmod 700 $HOME/.gnupg
     ensure_line $HOME/.gnupg/gpg-agent.conf enable-ssh-support enable-ssh-support
     if systemctl is-active --quiet pcscd.socket || systemctl is-active --quiet pcscd.service; then
-        # pcscd holds the card reader, so GPG must go through it
-        ensure_line $HOME/.gnupg/scdaemon.conf disable-ccid disable-ccid
+        gpg_through_pcscd
     fi
     restart_gpg
     if ! gpg --card-status > /dev/null; then
@@ -693,6 +747,38 @@ function ensure_sudo_yubikey {
             log_result "/etc/pam.d/$service: accepts the YubiKey"
         fi
     done
+}
+
+# A locked screen: a touch of the YubiKey unlocks it, when it's plugged in; the password does too.
+# Logging in still needs the password, which also opens the login keyring. Both use the same PAM service, so
+# a check for a locked session of mine comes first; without one the YubiKey is skipped.
+# Whoever is at the machine can unlock it with a YubiKey that's left in: take it along.
+function ensure_unlock_yubikey {
+    local service=/etc/pam.d/gdm-password
+    local check=/usr/local/libexec/session-is-locked
+    if [ ! -f $service ] || ! grep -qs "^$(id -un):" /etc/u2f_mappings; then
+        log_result "Unlocking with the YubiKey: skipped, it needs the desktop and sudo with the YubiKey"
+        return 0
+    fi
+    if grep -q pam_u2f.so $service; then
+        log_result "Unlocking with the YubiKey: nochange"
+        return 0
+    fi
+    sudo mkdir -p /usr/local/libexec
+    sudo tee $check > /dev/null <<'CHECK'
+#!/bin/sh
+# For PAM: succeeds when the person authenticating ($PAM_USER) has a locked desktop session
+[ -n "$PAM_USER" ] || exit 1
+for session in $(loginctl list-sessions --no-legend | awk '{ print $1 }'); do
+    [ "$(loginctl show-session "$session" --property=Name --value)" = "$PAM_USER" ] || continue
+    [ "$(loginctl show-session "$session" --property=LockedHint --value)" = yes ] && exit 0
+done
+exit 1
+CHECK
+    sudo chmod 755 $check
+    local origin=pam://workstation   # as registered for sudo
+    sudo sed -i "/^@include common-auth/i auth [success=ignore default=1] pam_exec.so quiet $check\nauth sufficient pam_u2f.so authfile=/etc/u2f_mappings origin=$origin appid=$origin cue" $service
+    log_result "$service: a locked screen accepts the YubiKey"
 }
 
 function github_accepts_ssh {

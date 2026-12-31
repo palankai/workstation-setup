@@ -61,7 +61,8 @@ That script does the following:
 - Uses the YubiKey's SSH key for GitHub, unless GitHub already accepts another one
 - Clones the repository
 - Links the Git, SSH and GPG settings, and imports the GPG public key
-- Lets `sudo` accept a touch of the YubiKey instead of the password; nothing is stored on the YubiKey
+- Lets `sudo` and a locked screen accept a touch of the YubiKey instead of the password; logging in still needs the
+  password. Nothing is stored on the YubiKey. Take it along when you leave: anyone can touch it.
 
 Then install the applications:
 ```

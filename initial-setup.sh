@@ -260,6 +260,60 @@ _insert_line_after() {
 export -f _insert_line_after
 
 
+# Ubuntu: packages from their maker's own apt repository. It's set up with the first install, in one sudo;
+# after that `ws update`'s apt upgrade keeps them current.
+# The list and keyring names are the maker's: some packages write those files themselves too.
+# Usage: apt_install_from <list name> <keyring name> <key url> "<url> <suite> <component>" <package>...
+function apt_install_from {
+    local package missing=
+    for package in "${@:5}"; do
+        if ! dpkg-query -W -f '${Status}' $package 2>/dev/null | grep -q '^install ok installed$'; then missing=1; fi
+    done
+    if [ -z "$missing" ]; then
+        echo "Already installed: ${*:5}"
+        return 0
+    fi
+    sudo bash -c '
+        set -eo pipefail
+        list=/etc/apt/sources.list.d/$1.list
+        keyring=/usr/share/keyrings/$2
+        key=$(mktemp)
+        curl -fsSL "$3" -o $key
+        # apt wants .gpg files binary, .asc ones as text
+        if [[ $keyring == *.gpg ]] && grep -q "BEGIN PGP" $key; then gpg --dearmor --yes --output $keyring $key; else cp $key $keyring; fi
+        chmod 644 $keyring
+        rm $key
+        echo "deb [arch=$(dpkg --print-architecture) signed-by=$keyring] $4" > $list
+        apt-get update
+        apt-get install -y "${@:5}"
+    ' apt "$@"
+}
+export -f apt_install_from
+
+# The tag of a GitHub repository's latest release, such as v1.2.3: github_latest <owner>/<name>
+function github_latest {
+    local url
+    url=$(curl -fsSL -o /dev/null -w '%{url_effective}' "https://github.com/$1/releases/latest")
+    if [[ "$url" != */releases/tag/* ]]; then
+        echo "No release found for $1: $url" >&2
+        return 1
+    fi
+    echo "${url##*/releases/tag/}"
+}
+export -f github_latest
+
+# Ubuntu: for what needs pcscd (the YubiKey tools). It holds the card reader, so GPG has to go through it too,
+# or it no longer finds the YubiKey.
+function gpg_through_pcscd {
+    local conf=$HOME/.gnupg/scdaemon.conf
+    if ! grep -qsx disable-ccid $conf; then
+        mkdir -p -m 700 $HOME/.gnupg
+        ensure_line $conf disable-ccid disable-ccid
+        gpgconf --kill scdaemon
+    fi
+}
+export -f gpg_through_pcscd
+
 # An application's own zshrc lines: link its `zshrc` file where dotfiles/zshrc sources it.
 # Call from a run step; call unlink_zshrc_snippet from its uninstall step.
 ZSHRC_SNIPPETS="$HOME/.config/zsh/zshrc.d"
