@@ -33,6 +33,7 @@ applications:
   - $ref: surfshark-vpn
   - $ref: system-pip
   - $ref: tfenv
+  - $ref: ubuntu-desktop-settings
   - $ref: vlc-media-player
   - $ref: ykman-yubikey-manager
   - $ref: yq-yaml-processor
