@@ -44,14 +44,14 @@ That script does the following:
 Needs the latest LTS (26.04) or newer. Safe to run again if it stops halfway.
 
 ```
-bash -c "$(curl -fsSL https://raw.githubusercontent.com/palankai/workstation-setup/master/ubuntu-setup.sh)"
+bash -c "$(wget -qO- https://raw.githubusercontent.com/palankai/workstation-setup/master/ubuntu-setup.sh)"
 ```
 
-If `curl` is missing: `sudo apt install curl`.
+It uses `wget` because a new Ubuntu has no `curl`; the script installs that.
 
 To test a branch, put it in both places:
 ```
-WORKSTATION_BRANCH=ubuntu-support bash -c "$(curl -fsSL https://raw.githubusercontent.com/palankai/workstation-setup/ubuntu-support/ubuntu-setup.sh)"
+WORKSTATION_BRANCH=ubuntu-support bash -c "$(wget -qO- https://raw.githubusercontent.com/palankai/workstation-setup/ubuntu-support/ubuntu-setup.sh)"
 ```
 
 That script does the following:

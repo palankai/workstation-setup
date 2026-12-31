@@ -501,7 +501,7 @@ function run_substage {
 
 # Ubuntu only: the first setup. Shared functions are in _setup_functions.sh.
 #
-#   bash -c "$(curl -fsSL https://raw.githubusercontent.com/palankai/workstation-setup/master/ubuntu-setup.sh)"
+#   bash -c "$(wget -qO- https://raw.githubusercontent.com/palankai/workstation-setup/master/ubuntu-setup.sh)"
 #
 # To test a branch, put it in the URL and set WORKSTATION_BRANCH=<branch> before `bash`.
 
