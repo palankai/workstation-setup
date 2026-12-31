@@ -37,7 +37,7 @@ function ensure_local_file {
     # SELECT workstation profile
     if ! test_line_exists $PROFILE_FILE "WORKSTATION="; then
         local WORKSTATION=$(menu "Select installation profile" "$@" quit)
-        if [[ $WORKSTATION == "quit" ]]; then
+        if [[ -z $WORKSTATION || $WORKSTATION == "quit" ]]; then
             echo "bye"
             exit 1
         fi
@@ -102,14 +102,14 @@ function clone_repository {
     if [ ! -d $repo_path ] ; then
         log_info "Cloning $url into $repo_path..."
         git clone $url $repo_path
-        if [[ -ne "$branch" ]]; then
-            git checkout $branch
+        if [[ -n "$branch" ]]; then
+            (cd $repo_path; git checkout $branch)
         fi
         log_result "Repository $url cloned into $repo_path"
     else
         log_info "Updating $url..."
-        if [[ -ne "$branch" ]]; then
-            git checkout $branch
+        if [[ -n "$branch" ]]; then
+            (cd $repo_path; git checkout $branch)
         fi
         (cd $repo_path; git pull)
         log_result "Repository $url ($repo_path) updated"
