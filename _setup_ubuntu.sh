@@ -15,6 +15,7 @@ function initial_setup {
     ensure_workstation_repository
     ensure_settings
     ensure_gpg_key
+    ensure_sudo_yubikey
 
     log_br
     log_result "Initial setup completed: $WORKSTATION_INSTALLATION_PATH"
@@ -51,7 +52,7 @@ function ensure_essentials {
     log_info "Upgrading the installed packages..."
     sudo apt-get upgrade -y --with-new-pkgs   # new packages too, for new kernels
     log_info "Installing essentials..."
-    sudo apt-get install -y ca-certificates curl git gnupg openssh-client pinentry-curses pinentry-gnome3 python3 scdaemon zsh
+    sudo apt-get install -y ca-certificates curl git gnupg libpam-u2f openssh-client pamu2fcfg pinentry-curses pinentry-gnome3 python3 scdaemon zsh
     mkdir -p $HOME/opt/bin
     log_result "Essentials installed"
 }
@@ -162,6 +163,35 @@ function ensure_gpg_key {
     else
         log_warn "GPG can't read the YubiKey: insert it and run gpg --card-status before signing"
     fi
+}
+
+# sudo: a touch of the YubiKey instead of the password; without the YubiKey, the password as before.
+# Nothing is stored on the YubiKey: the credential isn't a resident one (never add -r), it's in the file.
+# The file is root's, so a program running as me can't add its own key.
+function ensure_sudo_yubikey {
+    local mappings=/etc/u2f_mappings
+    local origin=pam://workstation   # fixed, so the credential survives a new host name
+    local user=$(id -un)
+    local credential
+    if grep -qs "^$user:" $mappings; then
+        log_result "sudo with the YubiKey: nochange"
+    else
+        log_info "sudo with the YubiKey: touch it when it blinks (it can ask for its FIDO PIN first)"
+        if ! credential=$(pamu2fcfg -u $user -o $origin -i $origin) || [[ "$credential" != "$user:"* ]]; then
+            log_warn "sudo with the YubiKey: not set up, sudo keeps asking for the password"
+            return 0
+        fi
+        echo "$credential" | sudo tee -a $mappings > /dev/null
+        sudo chmod 644 $mappings
+        log_result "sudo with the YubiKey: registered in $mappings"
+    fi
+    local service
+    for service in sudo sudo-i; do
+        if ! grep -q pam_u2f.so /etc/pam.d/$service; then
+            sudo sed -i "/^@include common-auth/i auth sufficient pam_u2f.so authfile=$mappings origin=$origin appid=$origin cue" /etc/pam.d/$service
+            log_result "/etc/pam.d/$service: accepts the YubiKey"
+        fi
+    done
 }
 
 function github_accepts_ssh {
