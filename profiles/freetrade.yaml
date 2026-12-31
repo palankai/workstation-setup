@@ -36,7 +36,6 @@ applications:
   - $ref: pyenv
   - $ref: qemu
   - $ref: rustup
-  - $ref: superset-sh
   - $ref: system-pip
   - $ref: tfenv
   - $ref: uv-python
