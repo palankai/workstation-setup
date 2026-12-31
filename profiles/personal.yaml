@@ -5,6 +5,7 @@ applications:
   - $ref: ag-silver-searcher
   - $ref: aws-cli
   - $ref: aws-tools
+  - $ref: balena-etcher
   - $ref: bat-cat
   - $ref: blender
   - $ref: brave-browser
@@ -20,6 +21,7 @@ applications:
   - $ref: dbeaver
   - $ref: discord
   - $ref: docker-cli
+  - $ref: ffmpeg
   - $ref: firebase-cli
   - $ref: freecad
   - $ref: gcloud-cli
