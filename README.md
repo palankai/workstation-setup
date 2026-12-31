@@ -56,7 +56,7 @@ WORKSTATION_BRANCH=ubuntu-support bash -c "$(wget -qO- https://raw.githubusercon
 
 That script does the following:
 - Updates the system's packages
-- Installs git, GPG and uv
+- Installs git, GPG, zsh and uv, and makes zsh the default shell
 - Asks for the profile and writes the machine's config
 - Uses the YubiKey's SSH key for GitHub, unless GitHub already accepts another one
 - Clones the repository
@@ -66,6 +66,8 @@ Then install the applications:
 ```
 ~/opt/workstation-setup/bin/ws update
 ```
+
+Log out and in again afterwards, to get zsh.
 
 Both setup scripts are generated: edit the `_*.sh` files and run `make`.
 

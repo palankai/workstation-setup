@@ -8,6 +8,7 @@ function initial_setup {
     log_info "Initialisation"
     ensure_ubuntu
     ensure_essentials
+    ensure_zsh
     ensure_uv
     ensure_local_file personal-ubuntu
     ensure_github_ssh
@@ -17,7 +18,7 @@ function initial_setup {
 
     log_br
     log_result "Initial setup completed: $WORKSTATION_INSTALLATION_PATH"
-    log_info "Next: $WORKSTATION_INSTALLATION_PATH/bin/ws update"
+    log_info "Next: $WORKSTATION_INSTALLATION_PATH/bin/ws update, then log out and in again"
     if [ -f /var/run/reboot-required ]; then
         log_warn "Restart the machine to finish the upgrade"
     fi
@@ -50,7 +51,7 @@ function ensure_essentials {
     log_info "Upgrading the installed packages..."
     sudo apt-get upgrade -y --with-new-pkgs   # new packages too, for new kernels
     log_info "Installing essentials..."
-    sudo apt-get install -y ca-certificates curl git gnupg openssh-client pinentry-curses pinentry-gnome3 python3 scdaemon
+    sudo apt-get install -y ca-certificates curl git gnupg openssh-client pinentry-curses pinentry-gnome3 python3 scdaemon zsh
     mkdir -p $HOME/opt/bin
     log_result "Essentials installed"
 }
@@ -65,6 +66,17 @@ function ensure_universe {
     sudo add-apt-repository -y universe
     sudo apt-get update
     log_result "apt universe: enabled"
+}
+
+# Ubuntu starts with bash. The zsh application links the settings, so `ws update` comes before the next login.
+function ensure_zsh {
+    local zsh=$(command -v zsh)
+    if [ "$(getent passwd $(id -un) | cut -d: -f7)" = "$zsh" ]; then
+        log_result "Default shell: nochange"
+        return 0
+    fi
+    sudo chsh -s $zsh $(id -un)
+    log_result "Default shell: zsh, from the next login"
 }
 
 function ensure_uv {
