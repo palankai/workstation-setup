@@ -7,6 +7,7 @@ function initial_setup {
     ensure_local_file personal freetrade
     ensure_brew_home
     ensure_essentials
+    ensure_uv
     ensure_gpg
     ensure_workstation_repository
 
@@ -53,7 +54,6 @@ function ensure_essentials {
     # brew_install nvm
     # brew_install "rustup-init"
     # rustup-init --no-modify-path -y
-    brew_install uv
 }
 
 function ensure_xcode {

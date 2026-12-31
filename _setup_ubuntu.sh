@@ -81,16 +81,6 @@ function ensure_zsh {
     log_result "Default shell: zsh, from the next login"
 }
 
-function ensure_uv {
-    if is_installed uv || [ -x "$HOME/.local/bin/uv" ]; then
-        log_result "uv: nochange"
-        return 0
-    fi
-    log_info "Installing uv"
-    curl -LsSf https://astral.sh/uv/install.sh | sh
-    log_result "uv: installed"
-}
-
 # Cloning needs an SSH key GitHub accepts: one already on this machine, or the YubiKey's
 function ensure_github_ssh {
     if github_accepts_ssh; then

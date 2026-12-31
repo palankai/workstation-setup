@@ -64,6 +64,17 @@ function ensure_local_file {
     log_result "Env: SYSTEM_PYTHON_INSTALL_PATH=$SYSTEM_PYTHON_INSTALL_PATH"
 }
 
+# ws needs uv. Its own installer everywhere, so `uv self update` works (workstation-manager runs it)
+function ensure_uv {
+    if is_installed uv || [ -x "$HOME/.local/bin/uv" ]; then
+        log_result "uv: nochange"
+        return 0
+    fi
+    log_info "Installing uv"
+    curl -LsSf https://astral.sh/uv/install.sh | sh
+    log_result "uv: installed"
+}
+
 function ensure_workstation_repository {
     mkdir -p $INSTALLATION_BASE_PATH
     ensure_repository $REPOSITORY $WORKSTATION_INSTALLATION_PATH
@@ -636,16 +647,6 @@ function ensure_zsh {
     fi
     sudo chsh -s $zsh $(id -un)
     log_result "Default shell: zsh, from the next login"
-}
-
-function ensure_uv {
-    if is_installed uv || [ -x "$HOME/.local/bin/uv" ]; then
-        log_result "uv: nochange"
-        return 0
-    fi
-    log_info "Installing uv"
-    curl -LsSf https://astral.sh/uv/install.sh | sh
-    log_result "uv: installed"
 }
 
 # Cloning needs an SSH key GitHub accepts: one already on this machine, or the YubiKey's

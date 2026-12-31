@@ -61,7 +61,6 @@ applications:
   - $ref: system-pip
   - $ref: tfenv
   - $ref: the-unarchiver
-  - $ref: uv-python
   - $ref: vlc-media-player
   - $ref: vscode
   - $ref: watchman-file-watcher

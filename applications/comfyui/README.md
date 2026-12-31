@@ -5,7 +5,7 @@ name: "ComfyUI"
 kind: Service
 description: "ComfyUI, generate images locally with a node-based editor and an HTTP API"
 tags: [ai, images, server]
-dependencies: [uv-python, home-folders]
+dependencies: [home-folders]
 options:
   bigasp-model: "Download the bigASP v2 SDXL checkpoint (6.9 GB, adult content)"
 homepage: https://github.com/comfyanonymous/ComfyUI

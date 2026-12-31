@@ -8,6 +8,7 @@ tags: [programming, python, version-manager]
 dependencies: [rustup]
 homepage: https://docs.astral.sh/uv/
 legacy: components/programming/python/uv
+deprecated: true
 ---
 
 # uv
@@ -15,3 +16,5 @@ legacy: components/programming/python/uv
 uv, fast Python package and project manager by Astral.
 
 <https://docs.astral.sh/uv/>
+
+Deprecated: the setup scripts install uv, and `workstation-manager` updates it.

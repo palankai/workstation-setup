@@ -38,7 +38,6 @@ applications:
   - $ref: rustup
   - $ref: system-pip
   - $ref: tfenv
-  - $ref: uv-python
   - $ref: vscode
   - $ref: yarn
   - $ref: zed-editor
