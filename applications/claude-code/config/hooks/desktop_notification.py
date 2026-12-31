@@ -18,6 +18,9 @@ SOUND_DONE = "Pop"
 # The same sounds as names from the freedesktop sound theme, for Linux
 LINUX_SOUNDS = {SOUND_QUESTION: "dialog-question", SOUND_DONE: "complete"}
 
+# Off: no notifications from the hooks on Linux
+NOTIFY_ON_LINUX = False
+
 
 def get_event_message(event_type, event_details=None):
     """Return appropriate message for the event type with details if available."""
@@ -109,6 +112,8 @@ def send_notification(title, message, subtitle=None, sound="Glass", persistent=F
     sound is a macOS sound name, or None for silence. Linux plays only the sounds in
     LINUX_SOUNDS. macOS ignores persistent: there, the alert style of Script Editor in System Settings applies to all notifications.
     """
+    if sys.platform != "darwin" and not NOTIFY_ON_LINUX:
+        return
     try:
         if sys.platform == "darwin":
             command = macos_command(title, message, subtitle, sound)

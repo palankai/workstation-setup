@@ -15,10 +15,9 @@ so they hold even if the agent decides otherwise.
 ## Notifications
 
 `notification.py` and `stop.py` show a desktop
-notification through `desktop_notification.py`: `osascript` on macOS,
-`notify-send` on Linux. On Linux, install `notify-send` first (package
-`libnotify-bin` on Debian and Ubuntu, `libnotify` on Fedora and Arch). Without it,
-the hooks do nothing.
+notification through `desktop_notification.py`, with `osascript`, on macOS only.
+On Linux they're switched off: set `NOTIFY_ON_LINUX` in that file to `True` for
+notifications through `notify-send` (package `libnotify-bin` on Ubuntu).
 
 | Kind | When | Sound |
 |---|---|---|
@@ -27,7 +26,7 @@ the hooks do nothing.
 
 To change a sound, edit `SOUND_QUESTION` and `SOUND_DONE` in `desktop_notification.py`.
 
-Question notifications are critical on Linux, so they stay until you dismiss them. On
+Question notifications are critical on Linux (when on), so they stay until you dismiss them. On
 macOS a script cannot set this: set the alert style of Script Editor to "Persistent" in
 System Settings → Notifications. It applies to both hooks.
 
