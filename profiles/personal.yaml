@@ -4,7 +4,6 @@ applications:
   - $ref: adobe-creative-cloud
   - $ref: ag-silver-searcher
   - $ref: aws-cli
-  - $ref: aws-tools
   - $ref: balena-etcher
   - $ref: bat-cat
   - $ref: blender
@@ -49,6 +48,9 @@ applications:
   - $ref: pnpm
   - $ref: postgresql-18
   - $ref: pyenv
+  - $ref: roblox-player
+  - $ref: roblox-studio
+  - $ref: roblox-studio-mcp
   - $ref: rustup
   - $ref: signal-messenger
   - $ref: skill-experiment
@@ -64,6 +66,7 @@ applications:
   - $ref: ventures
   - $ref: vlc-media-player
   - $ref: vscode
+  - $ref: vscode-luau
   - $ref: watchman-file-watcher
   - $ref: websocat-websocket-client
   - $ref: yarn

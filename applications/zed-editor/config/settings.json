@@ -14,11 +14,21 @@
     "dracula": true,
     "git-firefly": true,
     "html": true,
+    "luau": true,
     "make": true,
     "material-icon-theme": true,
     "terraform": true,
     "toml": true,
     "vscode-dark-modern": true
+  },
+  "lsp": {
+    "luau-lsp": {
+      "settings": {
+        "roblox": {
+          "enabled": true
+        }
+      }
+    }
   },
   "edit_predictions": {
     "mode": "subtle",
